@@ -407,7 +407,7 @@ async function loadFinance(){
   const items=contribs.filter(x=>x.goal_id===g.id),contributed=items.reduce((a,x)=>a+Number(x.amount),0),pct=Math.min(100,g.target_amount>0?contributed/g.target_amount*100:0);
   const card=document.createElement("div");card.className="finance-goal";
   card.innerHTML='<div class="finance-goal-head"><div><h4>'+escapeHTML(g.title)+'</h4><div class="finance-meta">'+""+'</div></div><strong>'+moneyTR(g.target_amount)+'</strong></div><div class="finance-progress"><span style="width:'+pct.toFixed(1)+'%"></span></div><div class="finance-meta">Biriken: <b>'+moneyTR(contributed)+'</b> · Kalan: <b>'+moneyTR(Math.max(0,g.target_amount-contributed))+'</b> · '+pct.toFixed(1)+'%</div>';
-  if(manager){const actions=document.createElement("div");actions.className="finance-actions";const add=document.createElement("button");add.type="button";add.className="btn btn-success";add.textContent="Hedefe Para Ekle";add.addEventListener("click",()=>addGoalContribution(g));const del=document.createElement("button");del.type="button";del.className="btn btn-light";del.textContent="Hedefi Sil";del.addEventListener("click",()=>deleteFinanceGoal(g));actions.append(add,del);card.append(actions);}
+  if(manager){const actions=document.createElement("div");actions.className="finance-actions";const add=document.createElement("button");add.type="button";add.className="btn btn-success";add.textContent="Hedefe Para Ekle";add.addEventListener("click",()=>addGoalContribution(g));const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Düzenle";edit.addEventListener("click",()=>editFinanceGoal(g));const del=document.createElement("button");del.type="button";del.className="btn btn-light";del.textContent="Hedefi Sil";del.addEventListener("click",()=>deleteFinanceGoal(g));actions.append(add,edit,del);card.append(actions);}
   goalsEl.append(card);
  }
  entriesEl.innerHTML="";
@@ -418,10 +418,25 @@ async function loadFinance(){
   const title=document.createElement("strong");title.textContent=e._goal?"Hedef birikimi":(e.entry_type==="income"?"Gelir":"Gider");
   const desc=document.createElement("small");desc.textContent=(e.description||"")+" · "+(e.entry_date||"")+" · "+(e._goal?"Ayrı hedef kasası":(e.channel==="bank"?"Banka":"Nakit"));left.append(title,desc);
   right.innerHTML='<strong style="color:'+(e.entry_type==="expense"?'#a12b2b':'#087443')+'">'+(e.entry_type==="expense"?"−":"+")+moneyTR(e.amount)+'</strong>';
-  if(manager){const del=document.createElement("button");del.type="button";del.className="btn btn-light";del.textContent="Sil";del.style.marginTop="6px";del.addEventListener("click",()=>e._goal?deleteGoalContribution(e):deleteFinanceEntry(e));right.append(del);}
+  if(manager){const actions=document.createElement("div");actions.className="finance-actions";if(!e._goal){const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Düzenle";edit.addEventListener("click",()=>editFinanceEntry(e));actions.append(edit);}else{const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Düzenle";edit.addEventListener("click",()=>editGoalContribution(e));actions.append(edit);}const del=document.createElement("button");del.type="button";del.className="btn btn-light";del.textContent="Sil";del.addEventListener("click",()=>e._goal?deleteGoalContribution(e):deleteFinanceEntry(e));actions.append(del);right.append(actions);}
   row.append(left,right);entriesEl.append(row);
  }
 }
+async function editFinanceEntry(entry){
+ if(!(normalizedRole()===ORGANIZER&&profileIsActive()))return;
+ const type=prompt("İşlem türü: income (Gelir) veya expense (Gider)",entry.entry_type);if(type===null)return;
+ const normalized=type.trim().toLowerCase();if(!["income","expense"].includes(normalized)){alert("İşlem türü income veya expense olmalıdır.");return;}
+ const amountRaw=prompt("Tutar (TL):",String(entry.amount));if(amountRaw===null)return;const amount=parseMoney(amountRaw.replace(",","."));if(!(amount>0)){alert("Geçerli bir tutar girin.");return;}
+ const channel=prompt("Ödeme kanalı: bank (Banka) veya cash (Nakit)",entry.channel);if(channel===null)return;const ch=channel.trim().toLowerCase();if(!["bank","cash"].includes(ch)){alert("Ödeme kanalı bank veya cash olmalıdır.");return;}
+ const description=prompt("Açıklama:",entry.description||"");if(description===null)return;if(!description.trim()){alert("Açıklama boş bırakılamaz.");return;}
+ const entry_date=prompt("Tarih (YYYY-AA-GG):",entry.entry_date||"");if(entry_date===null)return;
+ const {error}=await db.from("finance_entries").update({entry_type:normalized,amount,channel:ch,description:description.trim(),entry_date}).eq("id",entry.id);
+ if(error){alert("Mali kayıt düzenlenemedi: "+error.message);return;}await loadFinance();
+}
+async function deleteFinanceEntry(entry){if(!(normalizedRole()===ORGANIZER&&profileIsActive()))return;if(!confirm('"'+(entry.description||"Mali kayıt")+'" kaydını silmek istiyor musunuz?'))return;const {error}=await db.from("finance_entries").delete().eq("id",entry.id);if(error){alert("Mali kayıt silinemedi: "+error.message);return;}await loadFinance();}
+async function editFinanceGoal(goal){if(!(normalizedRole()===ORGANIZER&&profileIsActive()))return;const title=prompt("Hedef adı:",goal.title||"");if(title===null)return;if(!title.trim())return alert("Hedef adı boş bırakılamaz.");const raw=prompt("Hedef tutarı (TL):",String(goal.target_amount));if(raw===null)return;const target_amount=parseMoney(raw.replace(",","."));if(!(target_amount>0))return alert("Geçerli hedef tutarı girin.");const {error}=await db.from("finance_goals").update({title:title.trim(),target_amount}).eq("id",goal.id);if(error){alert("Hedef düzenlenemedi: "+error.message);return;}await loadFinance();}
+async function deleteFinanceGoal(goal){if(!(normalizedRole()===ORGANIZER&&profileIsActive()))return;if(!confirm('"'+(goal.title||"Birikim hedefi")+'" hedefini silmek istiyor musunuz?'))return;const {error}=await db.from("finance_goals").delete().eq("id",goal.id);if(error){alert("Hedef silinemedi: "+error.message);return;}await loadFinance();}
+async function editGoalContribution(item){if(!(normalizedRole()===ORGANIZER&&profileIsActive()))return;const raw=prompt("Hedefe eklenen tutar (TL):",String(item.amount));if(raw===null)return;const amount=parseMoney(raw.replace(",","."));if(!(amount>0))return alert("Geçerli tutar girin.");const note=prompt("Açıklama:",item.description||item.note||"");if(note===null)return;const {error}=await db.from("finance_goal_contributions").update({amount,note:note.trim()}).eq("id",item.id);if(error){alert("Hedef katkısı düzenlenemedi: "+error.message);return;}await loadFinance();}
 async function addGoalContribution(goal){
  if(!(normalizedRole()===ORGANIZER&&profileIsActive()))return;
  const raw=prompt('"'+goal.title+'" hedefine eklenecek tutar (TL):');if(raw===null)return;
