@@ -260,10 +260,11 @@ function updateMenu(){
  const logged=!!currentUser,active=logged&&!!currentProfile&&profileIsActive(),authorized=active&&canManage(),guest=isGuest();
  $("drawerUser").textContent=currentProfile?.full_name||currentUser?.email||currentUser?.phone||(guest?"Misafir olarak devam ediliyor":"Oturum açılmadı");
  $("publicMenuLinks").classList.toggle("hidden",logged);
- $("standardMenuLinks").classList.toggle("hidden",!active||authorized);
+ // Oturum açmış her normal kullanıcı standart menüyü ve çıkış seçeneğini görür.
+ $("standardMenuLinks").classList.toggle("hidden",!logged||authorized);
  $("managerMenuLinks").classList.toggle("hidden",!authorized);
- $("logoutBtn").classList.toggle("hidden",!authorized);if($("dashboardLogoutBtn"))$("dashboardLogoutBtn").classList.toggle("hidden",!active);
- $("standardLogoutBtn").classList.toggle("hidden",!active||authorized);
+ $("logoutBtn").classList.toggle("hidden",!authorized);if($("dashboardLogoutBtn"))$("dashboardLogoutBtn").classList.toggle("hidden",!logged);
+ $("standardLogoutBtn").classList.toggle("hidden",!logged||authorized);
  $("loginEntryBtn").classList.toggle("hidden",logged||guest);$("managerEntryBtn").classList.toggle("hidden",logged||guest);
  document.querySelectorAll(".authorized-nav").forEach(b=>b.classList.toggle("hidden",!authorized));document.querySelectorAll('[data-page="decisions"]').forEach(b=>{if(b.id!=="secretaryDecisionLink")b.classList.toggle("hidden",!canViewDecisions());});if($("secretaryDecisionLink"))$("secretaryDecisionLink").classList.toggle("hidden",!isSecretary());
  $("joinNavButton").classList.toggle("hidden",!logged||authorized||isSecretary());
