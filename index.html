@@ -76,6 +76,13 @@ button .agd-ripple{position:absolute;z-index:-1;border-radius:50%;pointer-events
 .meeting-field input,.meeting-field textarea{width:100%;margin:0;border:1px solid #dce3ec;border-radius:11px;background:#fff;padding:12px 13px;color:#202938;outline:none}
 .meeting-field input:focus,.meeting-field textarea:focus{border-color:#7193bd;box-shadow:0 0 0 3px #174b8812}
 .meeting-field textarea{min-height:118px;resize:vertical;line-height:1.5}
+
+.meeting-dynamic-section{border:1px solid #e1e7ef;border-radius:13px;padding:14px;margin:12px 0;background:#fff}
+.meeting-dynamic-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.meeting-dynamic-section-head strong{color:#29415f;font-size:14px}
+.meeting-dynamic-section label{display:block;font-size:10px;font-weight:800;letter-spacing:1px;color:#53627a;margin:8px 0 5px}
+.meeting-dynamic-section input,.meeting-dynamic-section textarea{width:100%;margin:0 0 8px;border:1px solid #dce3ec;border-radius:10px;padding:11px}
+.meeting-dynamic-section textarea{min-height:100px}
 .meeting-field-title{grid-column:1}
 .meeting-field-wide{grid-column:1/-1}
 .meeting-form-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px}
@@ -198,11 +205,13 @@ button .agd-ripple{position:absolute;z-index:-1;border-radius:50%;pointer-events
    <div class="meeting-field meeting-field-title"><label for="meetingTitle">TOPLANTI İSMİ</label><input id="meetingTitle" required maxlength="180" placeholder="Örn. Haftalık Komisyon Toplantısı"></div>
    <div class="meeting-field"><label for="meetingDate">TOPLANTI TARİHİ</label><input id="meetingDate" type="date" required></div>
    <div class="meeting-field meeting-field-wide meeting-subsection"><h3>1 · YOKLAMA</h3><p class="muted">Her birim için katılım durumunu işaretleyin.</p><div class="attendance-grid" id="meetingAttendance"></div></div>
-   <div class="meeting-field meeting-field-wide meeting-subsection"><h3>2 · GEÇEN HAFTANIN DEĞERLENDİRİLMESİ</h3><textarea id="meetingReview" rows="5" placeholder="Geçen hafta alınan kararlar, tamamlanan işler ve eksikler..."></textarea></div>
-   <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingFinanceSnapshot"><h3>3 · MALİ BİRİM</h3><p class="muted">Mali kasa ve hedef birikimleri ayrı Mali Birim ekranından yönetilir. Bu toplantı kaydında yalnızca mali birime erişim bağlantısı bulunur.</p><button class="btn btn-light" type="button" data-page="finance">Mali Birimi Görüntüle</button></div>
-   <div class="meeting-field meeting-field-wide meeting-subsection"><h3>4 · GELECEK HAFTANIN PLANLANMASI</h3><textarea id="meetingPlan" rows="5" placeholder="Gelecek hafta yapılacak çalışmalar, sorumluluklar ve hedefler..."></textarea><label>Haftalık öğreti / eğitim başlıkları</label><div class="two-col"><div><label>1. başlık</label><input id="meetingLesson1" placeholder="Örn. Teşkilat adabı / Ahlak eğitimi"></div><div><label>2. başlık</label><input id="meetingLesson2" placeholder="Örn. Hadis ve örnek"></div><div><label>3. başlık</label><input id="meetingLesson3" placeholder="Örn. Dava dersleri"></div></div></div>
-   <div class="meeting-field meeting-field-wide meeting-subsection"><h3>5 · KAPANIŞ</h3><label>Dilek ve temenniler</label><textarea id="meetingWishes" rows="4" placeholder="Üyelerin önerileri, temennileri ve görüşleri..."></textarea></div>
-   <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingReportSection"><h3>6 · TOPLANTI RAPORU / BİRİM RAPORLARI</h3><p class="muted">Bu bölümü yalnızca Sekreterya doldurabilir.</p><div class="two-col"><div><label>Teşkilat Birimi</label><textarea id="reportOrganization" rows="3"></textarea></div><div><label>SKSF Birimi</label><textarea id="reportSksf" rows="3"></textarea></div><div><label>Eğitim Birimi</label><textarea id="reportEducation" rows="3"></textarea></div><div><label>Sosyal Medya Birimi</label><textarea id="reportSocial" rows="3"></textarea></div><div><label>Sekreterya Birimi</label><textarea id="reportSecretariat" rows="3"></textarea></div><div><label>Komisyon Başkanı</label><textarea id="reportPresident" rows="3"></textarea></div></div></div>
+   <div class="meeting-field meeting-field-wide meeting-subsection">
+    <div class="section-heading" style="margin-bottom:10px"><div><h3>Toplantı Bölümleri</h3><p class="muted">Başlıkları ve içerikleri siz belirleyin; numaralandırma otomatik yapılır.</p></div><button class="btn btn-light" type="button" id="addMeetingSectionBtn">＋ Bölüm Ekle</button></div>
+    <div id="meetingDynamicSections"></div>
+   </div>
+   <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingFinanceSnapshot"><h3>MALİ BİRİM</h3><p class="muted">Mali kasa ve hedef birikimleri ayrı Mali Birim ekranından yönetilir. Bu toplantı kaydında yalnızca mali birime erişim bağlantısı bulunur.</p><button class="btn btn-light" type="button" data-page="finance">Mali Birimi Görüntüle</button></div>
+   <div class="meeting-field meeting-field-wide meeting-subsection"><h3>KAPANIŞ</h3><label>Dilek ve temenniler</label><textarea id="meetingWishes" rows="4" placeholder="Üyelerin önerileri, temennileri ve görüşleri..."></textarea></div>
+   <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingReportSection"><h3>TOPLANTI RAPORU / BİRİM RAPORLARI</h3><p class="muted">Bu bölümü yalnızca Sekreterya doldurabilir.</p><div class="two-col"><div><label>Teşkilat Birimi</label><textarea id="reportOrganization" rows="3"></textarea></div><div><label>SKSF Birimi</label><textarea id="reportSksf" rows="3"></textarea></div><div><label>Eğitim Birimi</label><textarea id="reportEducation" rows="3"></textarea></div><div><label>Sosyal Medya Birimi</label><textarea id="reportSocial" rows="3"></textarea></div><div><label>Sekreterya Birimi</label><textarea id="reportSecretariat" rows="3"></textarea></div><div><label>Komisyon Başkanı</label><textarea id="reportPresident" rows="3"></textarea></div></div></div>
    <div class="meeting-form-footer"><p class="muted">Kaydedilen toplantılar geçmiş toplantılar arşivinde saklanır.</p><button class="btn btn-success" type="submit">Toplantıyı Kaydet</button></div>
   </form>
   <div id="meetingMessage"></div>
@@ -356,6 +365,37 @@ const MEETING_META_PREFIX="AGDKL_MEETING_V2:";
 const MEETING_ATTENDANCE_ROLES=["Teşkilat Birimi","SKSF Birimi","Eğitim Birimi","Sosyal Medya Birimi","Sekreterya Birimi","Komisyon Başkanı"];
 function readMeetingMeta(raw){try{if(String(raw||"").startsWith(MEETING_META_PREFIX))return JSON.parse(String(raw).slice(MEETING_META_PREFIX.length));}catch(e){console.warn("Toplantı ek verisi okunamadı",e);}return {wishes:raw||"",attendance:{},finance:{},report:{},lessons:[]};}
 function writeMeetingMeta(meta){return MEETING_META_PREFIX+JSON.stringify(meta);}
+
+function createMeetingSectionRow(title="",content=""){
+ const root=$("meetingDynamicSections");if(!root)return;
+ const row=document.createElement("div");row.className="meeting-dynamic-section";
+ const head=document.createElement("div");head.className="meeting-dynamic-section-head";
+ const number=document.createElement("strong");head.appendChild(number);
+ const remove=document.createElement("button");remove.type="button";remove.className="btn btn-light";remove.textContent="Bölümü Sil";remove.style.color="#b42318";
+ remove.addEventListener("click",()=>{row.remove();renumberMeetingSections();});head.appendChild(remove);
+ const tl=document.createElement("label");tl.textContent="BÖLÜM BAŞLIĞI";
+ const ti=document.createElement("input");ti.className="meeting-section-title-input";ti.maxLength=160;ti.placeholder="Örn. Geçen haftanın değerlendirilmesi";ti.value=title;
+ const cl=document.createElement("label");cl.textContent="AÇIKLAMA / KARARLAR";
+ const ci=document.createElement("textarea");ci.className="meeting-section-content-input";ci.rows=4;ci.placeholder="Bu bölümün içeriğini yazın...";ci.value=content;
+ row.append(head,tl,ti,cl,ci);root.appendChild(row);renumberMeetingSections();
+}
+function renumberMeetingSections(){
+ const rows=Array.from($("meetingDynamicSections")?.querySelectorAll(".meeting-dynamic-section")||[]);
+ rows.forEach((row,i)=>{const el=row.querySelector(".meeting-dynamic-section-head strong");if(el)el.textContent=(i+1)+". BÖLÜM";});
+}
+function getMeetingSections(){
+ return Array.from($("meetingDynamicSections")?.querySelectorAll(".meeting-dynamic-section")||[]).map(row=>({
+  title:row.querySelector(".meeting-section-title-input")?.value.trim()||"",
+  content:row.querySelector(".meeting-section-content-input")?.value.trim()||""
+ })).filter(x=>x.title||x.content);
+}
+function resetMeetingSections(){
+ const root=$("meetingDynamicSections");if(!root)return;root.innerHTML="";
+ createMeetingSectionRow("Geçen haftanın değerlendirilmesi","");
+ createMeetingSectionRow("Gelecek haftanın planlanması","");
+ createMeetingSectionRow("Kararlar","");
+}
+
 function renderMeetingAttendance(){const root=$("meetingAttendance");if(!root)return;root.innerHTML="";MEETING_ATTENDANCE_ROLES.forEach((name,i)=>{const row=document.createElement("div");row.className="attendance-row";const label=document.createElement("strong");label.textContent=name;const select=document.createElement("select");select.id="attendance_"+i;select.innerHTML='<option value="">Seçiniz</option><option value="var">✅ Var</option><option value="yok">❌ Yok</option><option value="izinli">▢ İzinli</option>';row.append(label,select);root.appendChild(row);});}
 function applyMeetingRolePermissions(){const report=$("meetingReportSection");if(report)report.classList.toggle("hidden",!isSecretary());if($("financeManagerArea"))$("financeManagerArea").classList.toggle("hidden",!(normalizedRole()===ORGANIZER&&profileIsActive()));if($("financeReadOnlyNotice"))$("financeReadOnlyNotice").classList.toggle("hidden",normalizedRole()===ORGANIZER&&profileIsActive());}
 async function loadMeetings(){
@@ -366,7 +406,16 @@ async function loadMeetings(){
  data.forEach(m=>{const meta=readMeetingMeta(m.wishes);const card=document.createElement("article");card.className="meeting-record";
  const title=document.createElement("h4");title.textContent=m.title||"Toplantı";const date=document.createElement("p");date.className="meeting-record-date";date.textContent=m.meeting_date?new Date(m.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"Tarih belirtilmedi";card.append(title,date);
  const attendanceText=MEETING_ATTENDANCE_ROLES.map((r,i)=>r+": "+({var:"✅ Var",yok:"❌ Yok",izinli:"▢ İzinli"}[meta.attendance?.[i]||""]||"İşaretlenmedi")).join(" · ");
- const sections=[["1 · YOKLAMA",attendanceText],["2 · GEÇEN HAFTANIN DEĞERLENDİRİLMESİ",m.previous_week_review],["3 · MALİ BİRİM","Mali kasa ve hedef birikimleri Mali Birim ekranında görüntülenir."],["4 · GELECEK HAFTANIN PLANLANMASI",[m.next_week_plan,(meta.lessons||[]).filter(Boolean).length?"Haftalık öğreti: "+meta.lessons.filter(Boolean).join(" · "):""].filter(Boolean).join("\n\n")],["5 · KAPANIŞ",meta.wishes||""],["6 · TOPLANTI RAPORU",Object.entries(meta.report||{}).filter(([,v])=>v).map(([k,v])=>k+":\n"+v).join("\n\n")]];
+ const sections=[["YOKLAMA",attendanceText]];
+ const savedSections=Array.isArray(meta.sections)&&meta.sections.length?meta.sections:[
+  {title:"Geçen haftanın değerlendirilmesi",content:m.previous_week_review},
+  {title:"Gelecek haftanın planlanması",content:m.next_week_plan}
+ ].filter(x=>x.content);
+ savedSections.forEach((section,i)=>sections.push([(i+1)+". "+(section.title||"BÖLÜM"),section.content||""]));
+ sections.push(["MALİ BİRİM","Mali kasa ve hedef birikimleri Mali Birim ekranında görüntülenir."]);
+ sections.push(["KAPANIŞ",meta.wishes||""]);
+ const reportText=Object.entries(meta.report||{}).filter(([,v])=>v).map(([k,v])=>k+":\n"+v).join("\n\n");
+ if(reportText)sections.push(["TOPLANTI RAPORU",reportText]);
  sections.forEach(([label,value])=>{const section=document.createElement("div");section.className="meeting-record-section";const strong=document.createElement("strong");strong.textContent=label;const p=document.createElement("p");p.textContent=value||"—";section.append(strong,p);card.appendChild(section);});
  if((normalizedRole()===ORGANIZER&&profileIsActive())||isSecretary()){const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Yetkili Olduğum Bölümü Düzenle";edit.addEventListener("click",()=>editMeetingAuthorizedSection(m,meta));card.appendChild(edit);}if(isPresident()||isSecretary()||(normalizedRole()===ORGANIZER&&profileIsActive())){const del=document.createElement("button");del.type="button";del.className="btn btn-light";del.style.cssText="margin-left:8px;color:#b42318";del.textContent="Toplantıyı Sil";del.addEventListener("click",()=>deleteMeeting(m));card.appendChild(del);}list.appendChild(card);
  });
@@ -500,6 +549,13 @@ async function createOrganizer(e){
  const full_name=$("organizerFullName").value.trim(),phone=$("organizerPhone").value.trim(),school=$("organizerSchool").value.trim(),duty=$("organizerDuty").value.trim();
  if(!full_name||!phone||!school||!duty){showMessage("organizerCreateMessage","Ad soyad, telefon, okul ve görev alanlarını doldurun.","error");return;}
  const wasEditing=!!editingOrganizerId;
+
+ const normalizeOrganizerName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/\s+/g," ").trim().toLocaleLowerCase("tr-TR");
+ const {data:existingOrganizers,error:duplicateCheckError}=await db.from("organizers").select("id,full_name");
+ if(duplicateCheckError){showMessage("organizerCreateMessage","Mevcut teşkilatçılar kontrol edilemedi: "+duplicateCheckError.message,"error");return;}
+ const duplicate=(existingOrganizers||[]).find(person=>person.id!==editingOrganizerId&&normalizeOrganizerName(person.full_name)===normalizeOrganizerName(full_name));
+ if(duplicate){showMessage("organizerCreateMessage",'"'+full_name+'" isimli bir teşkilatçı zaten kayıtlı. Aynı isimle ikinci kayıt eklenemez.',"error");return;}
+
  const btn=$("organizerCreateForm").querySelector('button[type="submit"]');btn.disabled=true;btn.textContent="Kaydediliyor...";
  let result;
  if(editingOrganizerId) result=await db.from("organizers").update({full_name,phone,school,duty}).eq("id",editingOrganizerId);
@@ -597,13 +653,14 @@ async function loadTasks(){const list=$("taskList");list.textContent="Görevler 
 async function createMeeting(e){
  e.preventDefault();if(!(isPresident()||isSecretary()||(normalizedRole()===ORGANIZER&&profileIsActive()))){showMessage("meetingMessage","Toplantı oluşturma yetkisi yalnızca Komisyon Başkanı, Teşkilat Başkanı ve Sekreterya'dadır.","error");return;}
  const attendance={};MEETING_ATTENDANCE_ROLES.forEach((_,i)=>{attendance[i]=$("attendance_"+i)?.value||"";});
- const meta={attendance,finance:{},report:{},lessons:[$("meetingLesson1").value.trim(),$("meetingLesson2").value.trim(),$("meetingLesson3").value.trim()],wishes:$("meetingWishes").value.trim()};
+ const sections=getMeetingSections();
+ const meta={attendance,finance:{},report:{},sections,wishes:$("meetingWishes").value.trim()};
  if(isSecretary())meta.report={organization:$("reportOrganization").value.trim(),sksf:$("reportSksf").value.trim(),education:$("reportEducation").value.trim(),social:$("reportSocial").value.trim(),secretariat:$("reportSecretariat").value.trim(),president:$("reportPresident").value.trim()};
- const payload={title:$("meetingTitle").value.trim(),meeting_date:$("meetingDate").value,previous_week_review:$("meetingReview").value.trim(),next_week_plan:$("meetingPlan").value.trim(),wishes:writeMeetingMeta(meta),created_by:currentUser.id};
+ const payload={title:$("meetingTitle").value.trim(),meeting_date:$("meetingDate").value,previous_week_review:sections.find(x=>x.title.toLocaleLowerCase("tr-TR").includes("geçen hafta"))?.content||"",next_week_plan:sections.find(x=>x.title.toLocaleLowerCase("tr-TR").includes("gelecek hafta"))?.content||"",wishes:writeMeetingMeta(meta),created_by:currentUser.id};
  const btn=$("meetingForm").querySelector('button[type="submit"]');btn.disabled=true;btn.textContent="Kaydediliyor...";
  const {error}=await db.from("meetings").insert(payload);btn.disabled=false;btn.textContent="Toplantıyı Kaydet";
  if(error){showMessage("meetingMessage","Toplantı kaydedilemedi: "+error.message,"error");return;}
- $("meetingForm").reset();renderMeetingAttendance();applyMeetingRolePermissions();showMessage("meetingMessage","Toplantı başarıyla kaydedildi.","success");await loadMeetings();
+ $("meetingForm").reset();resetMeetingSections();renderMeetingAttendance();applyMeetingRolePermissions();showMessage("meetingMessage","Toplantı başarıyla kaydedildi.","success");await loadMeetings();
 }
 async function createDecision(e){e.preventDefault();if(!isSecretary()){showMessage("decisionMessage","Kararları yalnızca Sekreterya ekleyebilir.","error");return;}const unitId=$("decisionUnit").value;if(!unitId){showMessage("decisionMessage","Karar için birim seçimi zorunludur.","error");return;}const payload={meeting_id:$("decisionMeeting").value||null,title:$("decisionTitle").value.trim(),rationale:$("decisionRationale").value.trim(),unit_id:unitId,assignee_id:$("decisionAssignee").value||null,due_date:$("decisionDueDate").value||null,status:"baskan_onayi_bekliyor",created_by:currentUser.id};const {error}=await db.from("decisions").insert(payload);if(error){showMessage("decisionMessage","Karar kaydedilemedi: "+error.message,"error");return;}showMessage("decisionMessage","Karar başarıyla kaydedildi.","success");$("decisionForm").reset();await loadDecisions();}
 async function createTask(e){e.preventDefault();if(!canAssign()){showMessage("taskCreateMessage","Bu işlem için yetkiniz bulunmuyor.","error");return;}const assigneeId=$("taskAssignee").value;const person=taskProfilesCache.find(p=>p.id===assigneeId);if(!person){showMessage("taskCreateMessage","Lütfen görev verilecek üyeyi seçin.","error");return;}const payload={title:$("taskTitle").value.trim(),description:$("taskDescription").value.trim(),assignee_id:assigneeId,unit_id:person.unit_id,due_date:$("taskDueDate").value||null};const {error}=await db.from("tasks").insert(payload);if(error){showMessage("taskCreateMessage","Görev kaydedilemedi: "+error.message,"error");return;}showMessage("taskCreateMessage","Görev başarıyla oluşturuldu.","success");$("taskCreateForm").reset();await loadTasks();}
@@ -616,7 +673,7 @@ async function performLogout(){const logoutVersion=++authStateVersion;const {err
 $("logoutBtn").addEventListener("click",performLogout);$("standardLogoutBtn").addEventListener("click",performLogout);$("dashboardLogoutBtn").addEventListener("click",performLogout);
 $("activityImageFile")?.addEventListener("change",()=>{const file=$("activityImageFile").files?.[0];const wrap=$("activityImagePreviewWrap"),img=$("activityImagePreview");if(!file){wrap?.classList.add("hidden");return;}if(file.size>50*1024*1024){alert("Görsel en fazla 50 MB olabilir.");$("activityImageFile").value="";wrap?.classList.add("hidden");return;}if(!file.type.startsWith("image/")){alert("Lütfen görsel dosyası seçin.");$("activityImageFile").value="";wrap?.classList.add("hidden");return;}img.src=URL.createObjectURL(file);wrap?.classList.remove("hidden");});$("removeActivityImageSelection")?.addEventListener("click",()=>{$("activityImageFile").value="";$("activityImagePreview").removeAttribute("src");$("activityImagePreviewWrap").classList.add("hidden");});
 $("organizerCreateForm").addEventListener("submit",createOrganizer);$("organizerPdfBtn").addEventListener("click",printOrganizersPDF);renderMeetingAttendance();applyMeetingRolePermissions();
-$("meetingForm").addEventListener("submit",createMeeting);$("financeEntryForm").addEventListener("submit",createFinanceEntry);$("financeGoalForm").addEventListener("submit",createFinanceGoal);$("financeEntryDate").value=new Date().toISOString().slice(0,10);$("decisionForm").addEventListener("submit",createDecision);$("taskCreateForm").addEventListener("submit",createTask);$("activityCreateForm").addEventListener("submit",createActivity);$("registrationForm").addEventListener("submit",submitActivityRegistration);
+$("meetingForm").addEventListener("submit",createMeeting);$("addMeetingSectionBtn").addEventListener("click",()=>createMeetingSectionRow());resetMeetingSections();$("financeEntryForm").addEventListener("submit",createFinanceEntry);$("financeGoalForm").addEventListener("submit",createFinanceGoal);$("financeEntryDate").value=new Date().toISOString().slice(0,10);$("decisionForm").addEventListener("submit",createDecision);$("taskCreateForm").addEventListener("submit",createTask);$("activityCreateForm").addEventListener("submit",createActivity);$("registrationForm").addEventListener("submit",submitActivityRegistration);
 async function init(){try{
   renderHomeGallery();
   await loadHomeSettings();
