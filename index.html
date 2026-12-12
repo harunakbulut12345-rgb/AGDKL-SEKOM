@@ -647,7 +647,57 @@ async function loadUnits(){const list=$("unitList");list.textContent="Birimler y
 function populateUnitSelect(units){const sel=$("decisionUnit");if(!sel)return;const old=sel.value;sel.innerHTML='<option value="">Birim seçiniz</option>';units.forEach(u=>{const o=document.createElement("option");o.value=u.id;o.textContent=u.name;sel.appendChild(o);});if(old)sel.value=old;}
 async function loadUsers(){const list=$("userList");list.textContent="Kullanıcılar yükleniyor...";const {data,error}=await db.from("profiles").select("id,full_name,role,active,unit_id").order("full_name");if(error){list.textContent="Kullanıcılar yüklenemedi: "+error.message;return;}list.innerHTML="";(data||[]).forEach(u=>{const d=document.createElement("div");d.className="item";d.innerHTML="<strong>"+escapeHTML(u.full_name||"İsimsiz")+"</strong><p>"+escapeHTML(u.role||"")+"</p><small>"+(u.active?"Aktif":"Pasif")+"</small>";list.appendChild(d);});if(!data?.length)list.textContent="Kullanıcı bulunamadı.";}
 async function loadTaskAssignees(){const selects=[$("taskAssignee"),$("decisionAssignee")];let q=db.from("profiles").select("id,full_name,role,unit_id").eq("active",true).order("full_name");if(currentProfile?.role===ORGANIZER)q=q.neq("role",PRESIDENT);const {data,error}=await q;if(error){selects.forEach(s=>{if(s)s.innerHTML='<option value="">Üyeler yüklenemedi</option>';});console.error(error);return;}taskProfilesCache=data||[];selects.forEach(s=>{if(!s)return;const required=s.id==="taskAssignee";s.innerHTML='<option value="">'+(required?"Sorumlu seçiniz":"Sorumlu seçiniz (isteğe bağlı)")+'</option>';taskProfilesCache.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.full_name||"İsimsiz";s.appendChild(o);});});}
-async function loadDecisions(){const list=$("decisionList");list.textContent="Kararlar yükleniyor...";const {data,error}=await db.from("decisions").select("id,decision_no,meeting_id,title,rationale,unit_id,assignee_id,due_date,status,rejection_reason,created_at,approved_by,approved_at").order("created_at",{ascending:false});if(error){list.textContent="Kararlar yüklenemedi: "+error.message;return;}list.innerHTML="";if(!data?.length){list.textContent="Henüz karar bulunmuyor.";return;}for(const d0 of data){const d=document.createElement("div");d.className="item";const unit=await db.from("units").select("name").eq("id",d0.unit_id).maybeSingle();const person=d0.assignee_id?await db.from("profiles").select("full_name").eq("id",d0.assignee_id).maybeSingle():{data:null};const rawStatus=String(d0.status||"baskan_onayi_bekliyor").toLowerCase();const status=({taslak:"Taslak",baskan_onayi_bekliyor:"Başkan onayı bekliyor",onaylandi:"Onaylandı",reddedildi:"Reddedildi",approved:"Onaylandı",rejected:"Reddedildi",bekliyor:"Bekliyor"})[rawStatus]||d0.status||"Beklemede";d.innerHTML="<h3>"+escapeHTML(d0.decision_no||"Karar")+". "+escapeHTML(d0.title||"")+"</h3><p>"+escapeHTML(d0.rationale||"")+"</p><p><b>Birim:</b> "+escapeHTML(unit.data?.name||"-")+" · <b>Sorumlu:</b> "+escapeHTML(person.data?.full_name||"-")+"</p><p><b>Son tarih:</b> "+(d0.due_date?new Date(d0.due_date).toLocaleDateString("tr-TR"):"-")+" · <b>Durum:</b> "+escapeHTML(status)+"</p>"+(d0.rejection_reason?"<p><b>Ret gerekçesi:</b> "+escapeHTML(d0.rejection_reason)+"</p>":"");if(isPresident()&&["baskan_onayi_bekliyor","taslak","bekliyor","pending"].includes(rawStatus)){const controls=document.createElement("div");controls.className="actions";const approve=document.createElement("button");approve.className="btn btn-success";approve.textContent="Onayla";approve.addEventListener("click",()=>updateDecisionStatus(d0.id,"onaylandi",""));const reject=document.createElement("button");reject.className="btn btn-danger";reject.textContent="Reddet";reject.addEventListener("click",()=>{const reason=prompt("Ret gerekçesini yazınız:");if(reason&&reason.trim())updateDecisionStatus(d0.id,"reddedildi",reason.trim());});controls.append(approve,reject);d.appendChild(controls);}list.appendChild(d);}}
+async function loadDecisions(){
+ const list=$("decisionList");list.textContent="Kararlar yükleniyor...";
+ const {data,error}=await db.from("decisions").select("id,decision_no,meeting_id,title,rationale,unit_id,assignee_id,due_date,status,rejection_reason,created_at,approved_by,approved_at").order("created_at",{ascending:false});
+ if(error){list.textContent="Kararlar yüklenemedi: "+error.message;return;}
+ list.innerHTML="";
+ if(!data?.length){list.textContent="Henüz karar bulunmuyor.";return;}
+ const editable=isPresident()||isSecretary();
+ for(const d0 of data){
+  const d=document.createElement("div");d.className="item";
+  const [unit,person]=await Promise.all([
+   db.from("units").select("name").eq("id",d0.unit_id).maybeSingle(),
+   d0.assignee_id?db.from("profiles").select("full_name").eq("id",d0.assignee_id).maybeSingle():Promise.resolve({data:null})
+  ]);
+  const rawStatus=String(d0.status||"baskan_onayi_bekliyor").toLowerCase();
+  const status=({taslak:"Taslak",baskan_onayi_bekliyor:"Başkan onayı bekliyor",onaylandi:"Onaylandı",reddedildi:"Reddedildi",approved:"Onaylandı",rejected:"Reddedildi",bekliyor:"Bekliyor"})[rawStatus]||d0.status||"Beklemede";
+  const info=document.createElement("div");info.className="decision-info";
+  info.innerHTML="<h3>"+escapeHTML(d0.decision_no||"Karar")+". "+escapeHTML(d0.title||"")+"</h3><p>"+escapeHTML(d0.rationale||"")+"</p><p><b>Birim:</b> "+escapeHTML(unit.data?.name||"-")+" · <b>Sorumlu:</b> "+escapeHTML(person.data?.full_name||"-")+"</p><p><b>Son tarih:</b> "+(d0.due_date?new Date(d0.due_date).toLocaleDateString("tr-TR"):"-")+" · <b>Durum:</b> "+escapeHTML(status)+"</p>"+(d0.rejection_reason?"<p><b>Ret gerekçesi:</b> "+escapeHTML(d0.rejection_reason)+"</p>":"");
+  d.appendChild(info);
+  if(editable){
+   const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Kararı Düzenle";
+   edit.addEventListener("click",()=>renderDecisionEditor(d,d0));d.appendChild(edit);
+  }
+  if(isPresident()&&["baskan_onayi_bekliyor","taslak","bekliyor","pending"].includes(rawStatus)){
+   const controls=document.createElement("div");controls.className="actions";
+   const approve=document.createElement("button");approve.className="btn btn-success";approve.textContent="Onayla";approve.addEventListener("click",()=>updateDecisionStatus(d0.id,"onaylandi",""));
+   const reject=document.createElement("button");reject.className="btn btn-danger";reject.textContent="Reddet";reject.addEventListener("click",()=>{const reason=prompt("Ret gerekçesini yazınız:");if(reason&&reason.trim())updateDecisionStatus(d0.id,"reddedildi",reason.trim());});
+   controls.append(approve,reject);d.appendChild(controls);
+  }
+  list.appendChild(d);
+ }
+}
+function renderDecisionEditor(card,decision){
+ if(!(isPresident()||isSecretary())){alert("Bu işlem için yetkiniz bulunmuyor.");return;}
+ card.querySelector(".decision-editor")?.remove();
+ const form=document.createElement("form");form.className="decision-editor";form.style.cssText="margin-top:14px;padding:14px;border:1px solid var(--border,#dbe2ea);border-radius:12px";
+ const unitOptions=Array.from($("decisionUnit").options).filter(o=>o.value).map(o=>`<option value="${escapeHTML(o.value)}" ${o.value===decision.unit_id?"selected":""}>${escapeHTML(o.textContent)}</option>`).join("");
+ const personOptions=Array.from($("decisionAssignee").options).filter(o=>o.value).map(o=>`<option value="${escapeHTML(o.value)}" ${o.value===decision.assignee_id?"selected":""}>${escapeHTML(o.textContent)}</option>`).join("");
+ const meetingOptions=Array.from($("decisionMeeting").options).map(o=>`<option value="${escapeHTML(o.value)}" ${o.value===decision.meeting_id?"selected":""}>${escapeHTML(o.textContent)}</option>`).join("");
+ form.innerHTML=`<label>Karar başlığı</label><input name="title" required maxlength="250" value="${escapeHTML(decision.title||"")}"><label>Gerekçe / Açıklama</label><textarea name="rationale">${escapeHTML(decision.rationale||"")}</textarea><label>Toplantı</label><select name="meeting_id">${meetingOptions}</select><label>İlgili birim</label><select name="unit_id" required><option value="">Birim seçiniz</option>${unitOptions}</select><label>Sorumlu üye</label><select name="assignee_id"><option value="">Sorumlu seçiniz (isteğe bağlı)</option>${personOptions}</select><label>Son tarih</label><input name="due_date" type="date" value="${escapeHTML(decision.due_date||"")}"><div class="actions" style="margin-top:12px"><button class="btn btn-success" type="submit">Değişiklikleri Kaydet</button><button class="btn btn-light" type="button" data-cancel-edit>Vazgeç</button></div><p class="decision-edit-message" role="status"></p>`;
+ form.querySelector("[data-cancel-edit]").addEventListener("click",()=>form.remove());
+ form.addEventListener("submit",async e=>{
+  e.preventDefault();if(!(isPresident()||isSecretary())){alert("Bu işlem için yetkiniz bulunmuyor.");return;}
+  const fd=new FormData(form);const payload={title:String(fd.get("title")||"").trim(),rationale:String(fd.get("rationale")||"").trim(),meeting_id:fd.get("meeting_id")||null,unit_id:fd.get("unit_id")||null,assignee_id:fd.get("assignee_id")||null,due_date:fd.get("due_date")||null};
+  if(!payload.title||!payload.unit_id){form.querySelector(".decision-edit-message").textContent="Karar başlığı ve ilgili birim zorunludur.";return;}
+  const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Kaydediliyor...";
+  const {error}=await db.from("decisions").update(payload).eq("id",decision.id);
+  if(error){submit.disabled=false;submit.textContent="Değişiklikleri Kaydet";form.querySelector(".decision-edit-message").textContent="Kaydedilemedi: "+error.message;return;}
+  await loadDecisions();
+ });
+ card.appendChild(form);
+}
 async function updateDecisionStatus(id,status,reason){const update={status,rejection_reason:reason||null};if(!isPresident()){alert("Kararları yalnızca Komisyon Başkanı onaylayabilir veya reddedebilir.");return;}if(status==="onaylandi"){update.approved_by=currentUser.id;update.approved_at=new Date().toISOString();}const {error}=await db.from("decisions").update(update).eq("id",id);if(error){alert("Karar güncellenemedi: "+error.message);return;}await loadDecisions();}
 async function loadTasks(){const list=$("taskList");list.textContent="Görevler yükleniyor...";const {data,error}=await db.from("tasks").select("*").order("created_at",{ascending:false});if(error){list.textContent="Görevler yüklenemedi: "+error.message;return;}list.innerHTML="";if(!data?.length){list.textContent="Henüz görev bulunmuyor.";return;}for(const t of data){let person=null;if(t.assignee_id){const r=await db.from("profiles").select("full_name").eq("id",t.assignee_id).maybeSingle();person=r.data;}const d=document.createElement("div");d.className="item";d.innerHTML="<h3>"+escapeHTML(t.title||"Görev")+"</h3><p>"+escapeHTML(t.description||"")+"</p><p><b>Sorumlu:</b> "+escapeHTML(person?.full_name||"Atanmamış")+"</p><p><b>Durum:</b> "+escapeHTML(t.status||"Bekliyor")+"</p><p><b>Son tarih:</b> "+(t.due_date?new Date(t.due_date).toLocaleDateString("tr-TR"):"Belirtilmedi")+"</p>";list.appendChild(d);}}
 async function createMeeting(e){
