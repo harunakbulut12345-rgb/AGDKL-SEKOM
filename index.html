@@ -668,6 +668,8 @@ async function loadDecisions(){
   if(editable){
    const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Kararı Düzenle";
    edit.addEventListener("click",()=>renderDecisionEditor(d,d0));d.appendChild(edit);
+   const remove=document.createElement("button");remove.type="button";remove.className="btn btn-danger";remove.textContent="Kararı Sil";
+   remove.addEventListener("click",()=>deleteDecision(d0.id,d0.title));d.appendChild(remove);
   }
   if(isPresident()&&["baskan_onayi_bekliyor","taslak","bekliyor","pending"].includes(rawStatus)){
    const controls=document.createElement("div");controls.className="actions";
@@ -697,6 +699,13 @@ function renderDecisionEditor(card,decision){
   await loadDecisions();
  });
  card.appendChild(form);
+}
+async function deleteDecision(id,title){
+ if(!(isPresident()||isSecretary())){alert("Karar silme yetkisi yalnızca Komisyon Başkanı ve Sekreterya'dadır.");return;}
+ if(!confirm('"'+(title||"Bu karar")+'" kararını kalıcı olarak silmek istediğinize emin misiniz?'))return;
+ const {error}=await db.from("decisions").delete().eq("id",id);
+ if(error){alert("Karar silinemedi: "+error.message);return;}
+ alert("Karar silindi.");await loadDecisions();
 }
 async function updateDecisionStatus(id,status,reason){const update={status,rejection_reason:reason||null};if(!isPresident()){alert("Kararları yalnızca Komisyon Başkanı onaylayabilir veya reddedebilir.");return;}if(status==="onaylandi"){update.approved_by=currentUser.id;update.approved_at=new Date().toISOString();}const {error}=await db.from("decisions").update(update).eq("id",id);if(error){alert("Karar güncellenemedi: "+error.message);return;}await loadDecisions();}
 async function loadTasks(){const list=$("taskList");list.textContent="Görevler yükleniyor...";const {data,error}=await db.from("tasks").select("*").order("created_at",{ascending:false});if(error){list.textContent="Görevler yüklenemedi: "+error.message;return;}list.innerHTML="";if(!data?.length){list.textContent="Henüz görev bulunmuyor.";return;}for(const t of data){let person=null;if(t.assignee_id){const r=await db.from("profiles").select("full_name").eq("id",t.assignee_id).maybeSingle();person=r.data;}const d=document.createElement("div");d.className="item";d.innerHTML="<h3>"+escapeHTML(t.title||"Görev")+"</h3><p>"+escapeHTML(t.description||"")+"</p><p><b>Sorumlu:</b> "+escapeHTML(person?.full_name||"Atanmamış")+"</p><p><b>Durum:</b> "+escapeHTML(t.status||"Bekliyor")+"</p><p><b>Son tarih:</b> "+(t.due_date?new Date(t.due_date).toLocaleDateString("tr-TR"):"Belirtilmedi")+"</p>";list.appendChild(d);}}
