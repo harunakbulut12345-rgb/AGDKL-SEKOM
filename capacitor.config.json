@@ -1,0 +1,13 @@
+{
+  "appId": "org.agdkestel.lisek",
+  "appName": "AGDKESTELISEKOM",
+  "webDir": "www",
+  "server": {
+    "url": "https://agdkestelisekom.com.tr",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
