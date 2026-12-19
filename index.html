@@ -296,7 +296,7 @@ function isPresident(){return !!currentUser&&!!currentProfile&&normalizedRole()=
 const COMMISSION_ROLES=[PRESIDENT,ORGANIZER,"egitim_baskani","sksf_baskani","sksf_yardimcisi",SECRETARY,"sosyal_medya_1","sosyal_medya_2"];
 function isCommissionMember(){return !!currentUser&&profileIsActive()&&COMMISSION_ROLES.includes(normalizedRole());}
 function isSecretary(){return normalizedRole()===SECRETARY&&profileIsActive();}
-function canViewDecisions(){return isPresident()||isSecretary();}
+function canViewDecisions(){return canManageDecisions();}
 function isGuest(){return !currentUser&&sessionStorage.getItem("agdk_guest")==="1";}
 function isVerifiedUser(user=currentUser){return !!user&&(!!user.email_confirmed_at||!!user.phone_confirmed_at);}
 function updateRegistrationAccess(){const ok=isVerifiedUser();const form=$("registrationForm"),notice=$("registrationAuthNotice");if(form)form.classList.toggle("hidden",!ok);if(notice)notice.classList.toggle("hidden",ok);if(ok){const name=currentUser.user_metadata?.full_name||currentProfile?.full_name||"";if($("registrationName")&&!$("registrationName").value)$("registrationName").value=name;if($("registrationPhone")&&!$("registrationPhone").value)$("registrationPhone").value=currentUser.phone||currentUser.user_metadata?.phone||"";if($("registrationSignedInAs"))$("registrationSignedInAs").textContent="Doğrulanmış hesap: "+(currentUser.email||currentUser.phone||"");}}
@@ -320,7 +320,7 @@ function updateMenu(){
  if($("dashboardAdminLinks"))$("dashboardAdminLinks").classList.toggle("hidden",!authorized);
  updateRegistrationAccess();
 }
-function updateRoleUI(){if($("financeDrawerLink"))$("financeDrawerLink").classList.toggle("hidden",!isCommissionMember());if($("financeDrawerLinkStandard"))$("financeDrawerLinkStandard").classList.toggle("hidden",!isCommissionMember());if($("financeBottomNav"))$("financeBottomNav").classList.toggle("hidden",!isCommissionMember());if($("meetingsDrawerLinkStandard"))$("meetingsDrawerLinkStandard").classList.toggle("hidden",!isCommissionMember());applyMeetingRolePermissions();if($("organizerAddArea"))$("organizerAddArea").classList.toggle("hidden",!isCommissionMember());$("activityCreateArea").classList.toggle("hidden",!canManage());if($("homeSettingsArea"))$("homeSettingsArea").classList.toggle("hidden",!isPresident());$("taskCreateArea").classList.toggle("hidden",!canAssign());$("meetingCreateArea").classList.toggle("hidden",!(isPresident()||isSecretary()||(normalizedRole()===ORGANIZER&&profileIsActive())));$("decisionCreateArea").classList.toggle("hidden",!(isSecretary()||isPresident()));}
+function updateRoleUI(){if($("financeDrawerLink"))$("financeDrawerLink").classList.toggle("hidden",!isCommissionMember());if($("financeDrawerLinkStandard"))$("financeDrawerLinkStandard").classList.toggle("hidden",!isCommissionMember());if($("financeBottomNav"))$("financeBottomNav").classList.toggle("hidden",!isCommissionMember());if($("meetingsDrawerLinkStandard"))$("meetingsDrawerLinkStandard").classList.toggle("hidden",!isCommissionMember());applyMeetingRolePermissions();if($("organizerAddArea"))$("organizerAddArea").classList.toggle("hidden",!isCommissionMember());$("activityCreateArea").classList.toggle("hidden",!canManage());if($("homeSettingsArea"))$("homeSettingsArea").classList.toggle("hidden",!isPresident());$("taskCreateArea").classList.toggle("hidden",!canAssign());$("meetingCreateArea").classList.toggle("hidden",!(isPresident()||isSecretary()||(normalizedRole()===ORGANIZER&&profileIsActive())));$("decisionCreateArea").classList.toggle("hidden",!canManageDecisions());}
 function enterGuest(){sessionStorage.setItem("agdk_guest","1");updateMenu();showPage("activities");}
 const agdSchools=[
  {name:"Kestel Hasan Aslanoba Anadolu Lisesi",president:"Çağatay Acar",initials:"ÇA"},
@@ -538,10 +538,10 @@ function getMeetingDecisionInputs(){
   due_date:row.querySelector(".meeting-decision-due")?.value||null
  })).filter(x=>x.title||x.rationale||x.unit_id);
 }
-function resetMeetingDecisionRows(){const root=$("meetingDecisionRows");if(!root)return;root.innerHTML="";if(isPresident()||isSecretary())createMeetingDecisionRow();}
+function resetMeetingDecisionRows(){const root=$("meetingDecisionRows");if(!root)return;root.innerHTML="";if(canManageDecisions())createMeetingDecisionRow();}
 
 function renderMeetingAttendance(){const root=$("meetingAttendance");if(!root)return;root.innerHTML="";MEETING_ATTENDANCE_ROLES.forEach((name,i)=>{const row=document.createElement("div");row.className="attendance-row";const label=document.createElement("strong");label.textContent=name;const select=document.createElement("select");select.id="attendance_"+i;select.innerHTML='<option value="">Seçiniz</option><option value="var">✅ Var</option><option value="yok">❌ Yok</option><option value="izinli">▢ İzinli</option>';row.append(label,select);root.appendChild(row);});}
-function applyMeetingRolePermissions(){const report=$("meetingReportSection");if(report)report.classList.toggle("hidden",!isSecretary());const decisions=$("meetingDecisionsSection");if(decisions)decisions.classList.toggle("hidden",!(isPresident()||isSecretary()));if($("financeManagerArea"))$("financeManagerArea").classList.toggle("hidden",!(normalizedRole()===ORGANIZER&&profileIsActive()));if($("financeReadOnlyNotice"))$("financeReadOnlyNotice").classList.toggle("hidden",normalizedRole()===ORGANIZER&&profileIsActive());}
+function applyMeetingRolePermissions(){const report=$("meetingReportSection");if(report)report.classList.toggle("hidden",!isSecretary());const decisions=$("meetingDecisionsSection");if(decisions)decisions.classList.toggle("hidden",!canManageDecisions());if($("financeManagerArea"))$("financeManagerArea").classList.toggle("hidden",!(normalizedRole()===ORGANIZER&&profileIsActive()));if($("financeReadOnlyNotice"))$("financeReadOnlyNotice").classList.toggle("hidden",normalizedRole()===ORGANIZER&&profileIsActive());}
 async function loadDecisionOptions(){
  const [unitResult,meetingResult]=await Promise.all([
   db.from("units").select("id,name").order("name"),
@@ -550,7 +550,7 @@ async function loadDecisionOptions(){
  if(!unitResult.error){
   meetingDecisionUnits=unitResult.data||[];populateUnitSelect(meetingDecisionUnits);
   document.querySelectorAll(".meeting-decision-unit").forEach(sel=>{const old=sel.value;sel.innerHTML='<option value="">Birim seçiniz</option>';meetingDecisionUnits.forEach(u=>{const o=document.createElement("option");o.value=u.id;o.textContent=u.name;sel.appendChild(o);});if(old)sel.value=old;});
-  if((isPresident()||isSecretary())&&!document.querySelector(".meeting-decision-row"))createMeetingDecisionRow();
+  if(canManageDecisions()&&!document.querySelector(".meeting-decision-row"))createMeetingDecisionRow();
  }
  const meetingSelect=$("decisionMeeting");
  if(meetingSelect&&!meetingResult.error){const old=meetingSelect.value;meetingSelect.innerHTML='<option value="">Toplantı seçiniz</option>';(meetingResult.data||[]).forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.title||"Toplantı")+(m.meeting_date?" · "+new Date(m.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"");meetingSelect.appendChild(o);});if(old)meetingSelect.value=old;}
@@ -893,7 +893,7 @@ async function loadDecisions(){
  if(error){list.textContent="Kararlar yüklenemedi: "+error.message;return;}
  list.innerHTML="";
  if(!data?.length){list.textContent="Henüz karar bulunmuyor.";return;}
- const editable=isPresident()||isSecretary();
+ const editable=canManageDecisions();
  for(const d0 of data){
   const d=document.createElement("div");d.className="item";
   const [unit,person]=await Promise.all([
