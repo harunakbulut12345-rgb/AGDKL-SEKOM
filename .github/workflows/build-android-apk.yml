@@ -48,7 +48,6 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("app/build.gradle")
           s = p.read_text()
           signing = """
@@ -62,11 +61,13 @@ jobs:
               }
           """
           if "signingConfigs {" not in s:
-              s = re.sub(r"(android\\s*\\{)", r"\\1" + signing, s, count=1)
-          pattern = r"(buildTypes\\s*\\{\\s*release\\s*\\{)"
-          if not re.search(pattern, s):
+              s = s.replace("android {", "android {\\n" + signing, 1)
+          build_types = s.find("buildTypes {")
+          release = s.find("release {", build_types)
+          if build_types < 0 or release < 0:
               raise SystemExit("Could not find release buildType in app/build.gradle")
-          s = re.sub(pattern, r"\\1\\n            signingConfig signingConfigs.release", s, count=1)
+          release_end = release + len("release {")
+          s = s[:release_end] + "\\n            signingConfig signingConfigs.release" + s[release_end:]
           p.write_text(s)
           PY
 
