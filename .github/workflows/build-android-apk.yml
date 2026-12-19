@@ -64,7 +64,7 @@ jobs:
               }
           """
           if "signingConfigs {" not in s:
-              s = s.replace("android {", "android {\\n" + signing, 1)
+              s = s.replace("android {", "android {\n" + signing, 1)
           build_types = s.find("buildTypes {")
           release = s.find("release {", build_types)
           if build_types < 0 or release < 0:
