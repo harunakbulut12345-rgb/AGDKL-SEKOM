@@ -249,7 +249,7 @@ button .agd-ripple{position:absolute;z-index:-1;border-radius:50%;pointer-events
     <div class="section-heading" style="margin-bottom:10px"><div><h3>Toplantıda Alınan Kararlar</h3><p class="muted">Buraya eklediğiniz kararlar toplantı kaydıyla birlikte Kararlar bölümüne de aktarılır.</p></div><button class="btn btn-light" type="button" id="addMeetingDecisionBtn">＋ Karar Ekle</button></div>
     <div id="meetingDecisionRows"></div>
    </div>
-   <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingFinanceSnapshot"><h3>MALİ BİRİM</h3><p class="muted">Mali kasa ve hedef birikimleri ayrı Mali Birim ekranından yönetilir. Bu toplantı kaydında yalnızca mali birime erişim bağlantısı bulunur.</p><button class="btn btn-light" type="button" data-page="finance">Mali Birimi Görüntüle</button></div>
+   <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingFinanceSnapshot"><h3>MALİ BİRİM – GÜNCEL DURUM</h3><p class="muted">Bu bilgiler Mali Birim ekranındaki son kayıtlardan otomatik alınır. Buradan ekleme veya silme yapılamaz; toplantı kaydedildiğinde bu görünüm toplantı kaydına eklenir.</p><div id="meetingFinanceSnapshotContent" class="finance-snapshot-content">Mali birim verileri yükleniyor...</div></div>
    <div class="meeting-field meeting-field-wide meeting-subsection"><h3>KAPANIŞ</h3><label>Dilek ve temenniler</label><textarea id="meetingWishes" rows="4" placeholder="Üyelerin önerileri, temennileri ve görüşleri..."></textarea></div>
    <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingReportSection"><h3>TOPLANTI RAPORU / BİRİM RAPORLARI</h3><p class="muted">Bu bölümü yalnızca Sekreterya doldurabilir.</p><div class="two-col"><div><label>Teşkilat Birimi</label><textarea id="reportOrganization" rows="3"></textarea></div><div><label>SKSF Birimi</label><textarea id="reportSksf" rows="3"></textarea></div><div><label>Eğitim Birimi</label><textarea id="reportEducation" rows="3"></textarea></div><div><label>Sosyal Medya Birimi</label><textarea id="reportSocial" rows="3"></textarea></div><div><label>Sekreterya Birimi</label><textarea id="reportSecretariat" rows="3"></textarea></div><div><label>Komisyon Başkanı</label><textarea id="reportPresident" rows="3"></textarea></div></div></div>
    <div class="meeting-form-footer"><p class="muted">Kaydedilen toplantılar geçmiş toplantılar arşivinde saklanır.</p><button class="btn btn-success" type="submit">Toplantıyı Kaydet</button></div>
@@ -560,11 +560,40 @@ async function loadDecisionOptions(){
  const meetingSelect=$("decisionMeeting");
  if(meetingSelect&&!meetingResult.error){const old=meetingSelect.value;meetingSelect.innerHTML='<option value="">Toplantı seçiniz</option>';(meetingResult.data||[]).forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.title||"Toplantı")+(m.meeting_date?" · "+new Date(m.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"");meetingSelect.appendChild(o);});if(old)meetingSelect.value=old;}
 }
+async function fetchFinanceSnapshot(){
+ const [entriesRes,goalsRes,contribRes]=await Promise.all([
+  db.from("finance_entries").select("entry_type,amount,channel,description,entry_date").order("entry_date",{ascending:false}),
+  db.from("finance_goals").select("id,title,target_amount").order("created_at",{ascending:false}),
+  db.from("finance_goal_contributions").select("goal_id,amount,contribution_date").order("contribution_date",{ascending:false})
+ ]);
+ const error=entriesRes.error||goalsRes.error||contribRes.error;
+ if(error)throw new Error(error.message);
+ const entries=entriesRes.data||[],goals=goalsRes.data||[],contribs=contribRes.data||[];
+ const income=entries.filter(x=>x.entry_type==="income").reduce((a,x)=>a+Number(x.amount||0),0);
+ const expense=entries.filter(x=>x.entry_type==="expense").reduce((a,x)=>a+Number(x.amount||0),0);
+ const bank=entries.filter(x=>x.channel==="bank").reduce((a,x)=>a+(x.entry_type==="income"?1:-1)*Number(x.amount||0),0);
+ const cash=entries.filter(x=>x.channel==="cash").reduce((a,x)=>a+(x.entry_type==="income"?1:-1)*Number(x.amount||0),0);
+ return {captured_at:new Date().toISOString(),income,expense,bank,cash,total:bank+cash,goals:goals.map(g=>{const contributed=contribs.filter(x=>x.goal_id===g.id).reduce((a,x)=>a+Number(x.amount||0),0);return {title:g.title,target_amount:Number(g.target_amount||0),contributed,remaining:Math.max(0,Number(g.target_amount||0)-contributed),percent:Math.min(100,Number(g.target_amount)>0?contributed/Number(g.target_amount)*100:0)};}),recent:entries.slice(0,8).map(x=>({type:x.entry_type,amount:Number(x.amount||0),description:x.description||"",date:x.entry_date||"",channel:x.channel||""}))};
+}
+function financeSnapshotText(snapshot){
+ if(!snapshot)return "Mali birim özeti bulunmuyor.";
+ const lines=["Toplam gelir: "+moneyTR(snapshot.income),"Toplam gider: "+moneyTR(snapshot.expense),"Banka: "+moneyTR(snapshot.bank),"Nakit: "+moneyTR(snapshot.cash),"Genel mevcut: "+moneyTR(snapshot.total),"","BİRİKİM HEDEFLERİ"];
+ if(snapshot.goals?.length)snapshot.goals.forEach(g=>lines.push((g.title||"Hedef")+": "+moneyTR(g.contributed)+" / "+moneyTR(g.target_amount)+" (Kalan: "+moneyTR(g.remaining)+", "+Number(g.percent||0).toFixed(1)+"%)"));
+ else lines.push("Henüz birikim hedefi yok.");
+ lines.push("","SON MALİ KAYITLAR");
+ if(snapshot.recent?.length)snapshot.recent.forEach(x=>lines.push((x.date||"Tarih yok")+" · "+(x.type==="expense"?"Gider":"Gelir")+" · "+(x.description||"Kayıt")+" · "+moneyTR(x.amount)+" · "+(x.channel==="bank"?"Banka":"Nakit")));
+ else lines.push("Henüz mali kayıt yok.");
+ return lines.join("\\n");
+}
+function renderMeetingFinanceSnapshot(snapshot,errorText){
+ const el=$("meetingFinanceSnapshotContent");if(!el)return;
+ el.textContent=errorText||financeSnapshotText(snapshot);
+}
 async function loadMeetings(){
  await loadDecisionOptions();
  applyMeetingRolePermissions();
  const list=$("meetingList");if(!list)return;list.textContent="Toplantılar yükleniyor...";
- const {data,error}=await db.from("meetings").select("id,meeting_date,title,previous_week_review,next_week_plan,wishes,created_by").order("meeting_date",{ascending:false});
+ let latestFinance=null,financeError=null;try{latestFinance=await fetchFinanceSnapshot();}catch(e){financeError=e.message;}renderMeetingFinanceSnapshot(latestFinance,financeError?"Mali birim verileri yüklenemedi: "+financeError:null);\n const {data,error}=await db.from("meetings").select("id,meeting_date,title,previous_week_review,next_week_plan,wishes,created_by").order("meeting_date",{ascending:false});
  if(error){list.innerHTML='<div class="meeting-empty">Toplantılar yüklenemedi: '+escapeHTML(error.message)+'</div>';return;}
  list.innerHTML="";if(!data?.length){list.innerHTML='<div class="meeting-empty">Henüz kayıtlı toplantı bulunmuyor.</div>';return;}
  for(const m of data){const meta=readMeetingMeta(m.wishes);const card=document.createElement("article");card.className="meeting-record";
@@ -576,7 +605,7 @@ async function loadMeetings(){
   {title:"Gelecek haftanın planlanması",content:m.next_week_plan}
  ].filter(x=>x.content);
  savedSections.forEach((section,i)=>sections.push([(i+1)+". "+(section.title||"BÖLÜM"),section.content||""]));
- sections.push(["MALİ BİRİM","Mali kasa ve hedef birikimleri Mali Birim ekranında görüntülenir."]);
+ const meetingFinance=meta.finance&&meta.finance.captured_at?meta.finance:latestFinance;\n sections.push(["MALİ BİRİM",financeSnapshotText(meetingFinance)]);
  sections.push(["KAPANIŞ",meta.wishes||""]);
  const {data:linkedDecisions}=await db.from("decisions").select("decision_no,title,unit:units(name)").eq("meeting_id",m.id).order("decision_no");
  if(linkedDecisions?.length){const decisionText=linkedDecisions.map(d=>(d.decision_no||"")+" · "+(d.title||"Karar")+" (Birim: "+(d.unit?.name||"Belirtilmedi")+")").join("\n");sections.push(["KARARLAR",decisionText]);}
