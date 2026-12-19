@@ -521,11 +521,11 @@ function createMeetingDecisionRow(values={}){
  const heading=document.createElement("strong");heading.textContent="TOPLANTI KARARI";
  const remove=document.createElement("button");remove.type="button";remove.className="btn btn-light";remove.textContent="Kararı Sil";remove.style.color="#b42318";remove.addEventListener("click",()=>row.remove());head.append(heading,remove);
  const titleLabel=document.createElement("label");titleLabel.textContent="KARAR BAŞLIĞI";
- const title=document.createElement("input");title.className="meeting-decision-title";title.required=true;title.maxLength=250;title.placeholder="Alınan kararın kısa başlığı";title.value=values.title||"";
+ const title=document.createElement("input");title.className="meeting-decision-title";title.maxLength=250;title.placeholder="Alınan kararın kısa başlığı";title.value=values.title||"";
  const rationaleLabel=document.createElement("label");rationaleLabel.textContent="GEREKÇE / AÇIKLAMA";
  const rationale=document.createElement("textarea");rationale.className="meeting-decision-rationale";rationale.rows=3;rationale.placeholder="Kararın ayrıntıları...";rationale.value=values.rationale||"";
  const unitLabel=document.createElement("label");unitLabel.textContent="İLGİLİ BİRİM";
- const unit=document.createElement("select");unit.className="meeting-decision-unit";unit.required=true;unit.innerHTML='<option value="">Birim seçiniz</option>';
+ const unit=document.createElement("select");unit.className="meeting-decision-unit";unit.innerHTML='<option value="">Birim seçiniz</option>';
  meetingDecisionUnits.forEach(u=>{const option=document.createElement("option");option.value=u.id;option.textContent=u.name;if(option.value===values.unit_id)option.selected=true;unit.appendChild(option);});
  const assigneeLabel=document.createElement("label");assigneeLabel.textContent="SORUMLU ÜYE (İSTEĞE BAĞLI)";
  const assignee=document.createElement("select");assignee.className="meeting-decision-assignee";assignee.innerHTML='<option value="">Sorumlu seçiniz (isteğe bağlı)</option>';
