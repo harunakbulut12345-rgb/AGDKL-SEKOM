@@ -583,7 +583,7 @@ function financeSnapshotText(snapshot){
  lines.push("","SON MALİ KAYITLAR");
  if(snapshot.recent?.length)snapshot.recent.forEach(x=>lines.push((x.date||"Tarih yok")+" · "+(x.type==="expense"?"Gider":"Gelir")+" · "+(x.description||"Kayıt")+" · "+moneyTR(x.amount)+" · "+(x.channel==="bank"?"Banka":"Nakit")));
  else lines.push("Henüz mali kayıt yok.");
- return lines.join("\\n");
+ return lines.join("\n");
 }
 function renderMeetingFinanceSnapshot(snapshot,errorText){
  const el=$("meetingFinanceSnapshotContent");if(!el)return;
