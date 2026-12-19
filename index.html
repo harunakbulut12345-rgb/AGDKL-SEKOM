@@ -245,6 +245,10 @@ button .agd-ripple{position:absolute;z-index:-1;border-radius:50%;pointer-events
     <div class="section-heading" style="margin-bottom:10px"><div><h3>Toplantı Bölümleri</h3><p class="muted">Başlıkları ve içerikleri siz belirleyin; numaralandırma otomatik yapılır.</p></div><button class="btn btn-light" type="button" id="addMeetingSectionBtn">＋ Bölüm Ekle</button></div>
     <div id="meetingDynamicSections"></div>
    </div>
+   <div class="meeting-field meeting-field-wide meeting-subsection hidden" id="meetingDecisionsSection">
+    <div class="section-heading" style="margin-bottom:10px"><div><h3>Toplantıda Alınan Kararlar</h3><p class="muted">Buraya eklediğiniz kararlar toplantı kaydıyla birlikte Kararlar bölümüne de aktarılır.</p></div><button class="btn btn-light" type="button" id="addMeetingDecisionBtn">＋ Karar Ekle</button></div>
+    <div id="meetingDecisionRows"></div>
+   </div>
    <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingFinanceSnapshot"><h3>MALİ BİRİM</h3><p class="muted">Mali kasa ve hedef birikimleri ayrı Mali Birim ekranından yönetilir. Bu toplantı kaydında yalnızca mali birime erişim bağlantısı bulunur.</p><button class="btn btn-light" type="button" data-page="finance">Mali Birimi Görüntüle</button></div>
    <div class="meeting-field meeting-field-wide meeting-subsection"><h3>KAPANIŞ</h3><label>Dilek ve temenniler</label><textarea id="meetingWishes" rows="4" placeholder="Üyelerin önerileri, temennileri ve görüşleri..."></textarea></div>
    <div class="meeting-field meeting-field-wide meeting-subsection" id="meetingReportSection"><h3>TOPLANTI RAPORU / BİRİM RAPORLARI</h3><p class="muted">Bu bölümü yalnızca Sekreterya doldurabilir.</p><div class="two-col"><div><label>Teşkilat Birimi</label><textarea id="reportOrganization" rows="3"></textarea></div><div><label>SKSF Birimi</label><textarea id="reportSksf" rows="3"></textarea></div><div><label>Eğitim Birimi</label><textarea id="reportEducation" rows="3"></textarea></div><div><label>Sosyal Medya Birimi</label><textarea id="reportSocial" rows="3"></textarea></div><div><label>Sekreterya Birimi</label><textarea id="reportSecretariat" rows="3"></textarea></div><div><label>Komisyon Başkanı</label><textarea id="reportPresident" rows="3"></textarea></div></div></div>
@@ -508,12 +512,52 @@ function resetMeetingSections(){
  const root=$("meetingDynamicSections");if(!root)return;root.innerHTML="";
  createMeetingSectionRow("Geçen haftanın değerlendirilmesi","");
  createMeetingSectionRow("Gelecek haftanın planlanması","");
- createMeetingSectionRow("Kararlar","");
 }
+let meetingDecisionUnits=[];
+function createMeetingDecisionRow(values={}){
+ const root=$("meetingDecisionRows");if(!root)return;
+ const row=document.createElement("div");row.className="meeting-dynamic-section meeting-decision-row";
+ const head=document.createElement("div");head.className="meeting-dynamic-section-head";
+ const heading=document.createElement("strong");heading.textContent="TOPLANTI KARARI";
+ const remove=document.createElement("button");remove.type="button";remove.className="btn btn-light";remove.textContent="Kararı Sil";remove.style.color="#b42318";remove.addEventListener("click",()=>row.remove());head.append(heading,remove);
+ const titleLabel=document.createElement("label");titleLabel.textContent="KARAR BAŞLIĞI";
+ const title=document.createElement("input");title.className="meeting-decision-title";title.required=true;title.maxLength=250;title.placeholder="Alınan kararın kısa başlığı";title.value=values.title||"";
+ const rationaleLabel=document.createElement("label");rationaleLabel.textContent="GEREKÇE / AÇIKLAMA";
+ const rationale=document.createElement("textarea");rationale.className="meeting-decision-rationale";rationale.rows=3;rationale.placeholder="Kararın ayrıntıları...";rationale.value=values.rationale||"";
+ const unitLabel=document.createElement("label");unitLabel.textContent="İLGİLİ BİRİM";
+ const unit=document.createElement("select");unit.className="meeting-decision-unit";unit.required=true;unit.innerHTML='<option value="">Birim seçiniz</option>';
+ meetingDecisionUnits.forEach(u=>{const option=document.createElement("option");option.value=u.id;option.textContent=u.name;if(option.value===values.unit_id)option.selected=true;unit.appendChild(option);});
+ const assigneeLabel=document.createElement("label");assigneeLabel.textContent="SORUMLU ÜYE (İSTEĞE BAĞLI)";
+ const assignee=document.createElement("select");assignee.className="meeting-decision-assignee";assignee.innerHTML='<option value="">Sorumlu seçiniz (isteğe bağlı)</option>';
+ Array.from($("decisionAssignee")?.options||[]).filter(o=>o.value).forEach(o=>{const option=document.createElement("option");option.value=o.value;option.textContent=o.textContent;if(option.value===values.assignee_id)option.selected=true;assignee.appendChild(option);});
+ const dueLabel=document.createElement("label");dueLabel.textContent="SON TARİH";
+ const due=document.createElement("input");due.type="date";due.className="meeting-decision-due";due.value=values.due_date||"";
+ row.append(head,titleLabel,title,rationaleLabel,rationale,unitLabel,unit,assigneeLabel,assignee,dueLabel,due);root.appendChild(row);
+}
+function getMeetingDecisionInputs(){
+ return Array.from($("meetingDecisionRows")?.querySelectorAll(".meeting-decision-row")||[]).map(row=>({
+  title:row.querySelector(".meeting-decision-title")?.value.trim()||"",
+  rationale:row.querySelector(".meeting-decision-rationale")?.value.trim()||"",
+  unit_id:row.querySelector(".meeting-decision-unit")?.value||"",
+  assignee_id:row.querySelector(".meeting-decision-assignee")?.value||null,
+  due_date:row.querySelector(".meeting-decision-due")?.value||null
+ })).filter(x=>x.title||x.rationale||x.unit_id);
+}
+function resetMeetingDecisionRows(){const root=$("meetingDecisionRows");if(!root)return;root.innerHTML="";if(isPresident()||isSecretary())createMeetingDecisionRow();}
 
 function renderMeetingAttendance(){const root=$("meetingAttendance");if(!root)return;root.innerHTML="";MEETING_ATTENDANCE_ROLES.forEach((name,i)=>{const row=document.createElement("div");row.className="attendance-row";const label=document.createElement("strong");label.textContent=name;const select=document.createElement("select");select.id="attendance_"+i;select.innerHTML='<option value="">Seçiniz</option><option value="var">✅ Var</option><option value="yok">❌ Yok</option><option value="izinli">▢ İzinli</option>';row.append(label,select);root.appendChild(row);});}
-function applyMeetingRolePermissions(){const report=$("meetingReportSection");if(report)report.classList.toggle("hidden",!isSecretary());if($("financeManagerArea"))$("financeManagerArea").classList.toggle("hidden",!(normalizedRole()===ORGANIZER&&profileIsActive()));if($("financeReadOnlyNotice"))$("financeReadOnlyNotice").classList.toggle("hidden",normalizedRole()===ORGANIZER&&profileIsActive());}
+function applyMeetingRolePermissions(){const report=$("meetingReportSection");if(report)report.classList.toggle("hidden",!isSecretary());const decisions=$("meetingDecisionsSection");if(decisions)decisions.classList.toggle("hidden",!(isPresident()||isSecretary()));if($("financeManagerArea"))$("financeManagerArea").classList.toggle("hidden",!(normalizedRole()===ORGANIZER&&profileIsActive()));if($("financeReadOnlyNotice"))$("financeReadOnlyNotice").classList.toggle("hidden",normalizedRole()===ORGANIZER&&profileIsActive());}
+async function loadDecisionOptions(){
+ const [unitResult,meetingResult]=await Promise.all([
+  db.from("units").select("id,name").order("name"),
+  db.from("meetings").select("id,title,meeting_date").order("meeting_date",{ascending:false})
+ ]);
+ if(!unitResult.error){meetingDecisionUnits=unitResult.data||[];populateUnitSelect(meetingDecisionUnits);}
+ const meetingSelect=$("decisionMeeting");
+ if(meetingSelect&&!meetingResult.error){const old=meetingSelect.value;meetingSelect.innerHTML='<option value="">Toplantı seçiniz</option>';(meetingResult.data||[]).forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.title||"Toplantı")+(m.meeting_date?" · "+new Date(m.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"");meetingSelect.appendChild(o);});if(old)meetingSelect.value=old;}
+}
 async function loadMeetings(){
+ await loadDecisionOptions();
  const list=$("meetingList");if(!list)return;list.textContent="Toplantılar yükleniyor...";
  const {data,error}=await db.from("meetings").select("id,meeting_date,title,previous_week_review,next_week_plan,wishes,created_by").order("meeting_date",{ascending:false});
  if(error){list.innerHTML='<div class="meeting-empty">Toplantılar yüklenemedi: '+escapeHTML(error.message)+'</div>';return;}
@@ -795,12 +839,13 @@ function printOrganizersPDF(){
  logo.src=logoSrc;
 }
 async function loadUnits(){const list=$("unitList");list.textContent="Birimler yükleniyor...";const {data,error}=await db.from("units").select("id,name").order("name");if(error){list.textContent="Birimler yüklenemedi: "+error.message;return;}list.innerHTML="";(data||[]).forEach(u=>{const d=document.createElement("div");d.className="item";d.textContent=u.name;list.appendChild(d);});if(!data?.length)list.textContent="Birim bulunamadı.";populateUnitSelect(data||[]);}
-function populateUnitSelect(units){const sel=$("decisionUnit");if(!sel)return;const old=sel.value;sel.innerHTML='<option value="">Birim seçiniz</option>';units.forEach(u=>{const o=document.createElement("option");o.value=u.id;o.textContent=u.name;sel.appendChild(o);});if(old)sel.value=old;}
+function populateUnitSelect(units){meetingDecisionUnits=units||[];const sel=$("decisionUnit");if(!sel)return;const old=sel.value;sel.innerHTML='<option value="">Birim seçiniz</option>';meetingDecisionUnits.forEach(u=>{const o=document.createElement("option");o.value=u.id;o.textContent=u.name;sel.appendChild(o);});if(old)sel.value=old;}
 async function loadUsers(){const list=$("userList");list.textContent="Kullanıcılar yükleniyor...";const {data,error}=await db.from("profiles").select("id,full_name,role,active,unit_id").order("full_name");if(error){list.textContent="Kullanıcılar yüklenemedi: "+error.message;return;}list.innerHTML="";(data||[]).forEach(u=>{const d=document.createElement("div");d.className="item";d.innerHTML="<strong>"+escapeHTML(u.full_name||"İsimsiz")+"</strong><p>"+escapeHTML(u.role||"")+"</p><small>"+(u.active?"Aktif":"Pasif")+"</small>";list.appendChild(d);});if(!data?.length)list.textContent="Kullanıcı bulunamadı.";}
 async function loadTaskAssignees(){const selects=[$("taskAssignee"),$("decisionAssignee")];let q=db.from("profiles").select("id,full_name,role,unit_id").eq("active",true).order("full_name");if(currentProfile?.role===ORGANIZER)q=q.neq("role",PRESIDENT);const {data,error}=await q;if(error){selects.forEach(s=>{if(s)s.innerHTML='<option value="">Üyeler yüklenemedi</option>';});console.error(error);return;}taskProfilesCache=data||[];selects.forEach(s=>{if(!s)return;const required=s.id==="taskAssignee";s.innerHTML='<option value="">'+(required?"Sorumlu seçiniz":"Sorumlu seçiniz (isteğe bağlı)")+'</option>';taskProfilesCache.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.full_name||"İsimsiz";s.appendChild(o);});});}
 async function loadDecisions(){
+ await loadDecisionOptions();
  const list=$("decisionList");list.textContent="Kararlar yükleniyor...";
- const {data,error}=await db.from("decisions").select("id,decision_no,meeting_id,title,rationale,unit_id,assignee_id,due_date,status,rejection_reason,created_at,approved_by,approved_at").order("created_at",{ascending:false});
+ const {data,error}=await db.from("decisions").select("id,decision_no,meeting_id,title,rationale,unit_id,assignee_id,due_date,status,rejection_reason,created_at,approved_by,approved_at,meeting:meetings(title)").order("created_at",{ascending:false});
  if(error){list.textContent="Kararlar yüklenemedi: "+error.message;return;}
  list.innerHTML="";
  if(!data?.length){list.textContent="Henüz karar bulunmuyor.";return;}
@@ -814,7 +859,7 @@ async function loadDecisions(){
   const rawStatus=String(d0.status||"baskan_onayi_bekliyor").toLowerCase();
   const status=({taslak:"Taslak",baskan_onayi_bekliyor:"Başkan onayı bekliyor",onaylandi:"Onaylandı",reddedildi:"Reddedildi",approved:"Onaylandı",rejected:"Reddedildi",bekliyor:"Bekliyor"})[rawStatus]||d0.status||"Beklemede";
   const info=document.createElement("div");info.className="decision-info";
-  info.innerHTML="<h3>"+escapeHTML(d0.decision_no||"Karar")+". "+escapeHTML(d0.title||"")+"</h3><p>"+escapeHTML(d0.rationale||"")+"</p><p><b>Birim:</b> "+escapeHTML(unit.data?.name||"-")+" · <b>Sorumlu:</b> "+escapeHTML(person.data?.full_name||"-")+"</p><p><b>Son tarih:</b> "+(d0.due_date?new Date(d0.due_date).toLocaleDateString("tr-TR"):"-")+" · <b>Durum:</b> "+escapeHTML(status)+"</p>"+(d0.rejection_reason?"<p><b>Ret gerekçesi:</b> "+escapeHTML(d0.rejection_reason)+"</p>":"");
+  info.innerHTML="<h3>"+escapeHTML(d0.decision_no||"Karar")+". "+escapeHTML(d0.title||"")+"</h3><p>"+escapeHTML(d0.rationale||"")+"</p><p><b>Toplantı:</b> "+escapeHTML(d0.meeting?.title||"Bağımsız karar")+" · <b>Birim:</b> "+escapeHTML(unit.data?.name||"-")+" · <b>Sorumlu:</b> "+escapeHTML(person.data?.full_name||"-")+"</p><p><b>Son tarih:</b> "+(d0.due_date?new Date(d0.due_date).toLocaleDateString("tr-TR"):"-")+" · <b>Durum:</b> "+escapeHTML(status)+"</p>"+(d0.rejection_reason?"<p><b>Ret gerekçesi:</b> "+escapeHTML(d0.rejection_reason)+"</p>":"");
   d.appendChild(info);
   if(editable){
    const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Kararı Düzenle";
