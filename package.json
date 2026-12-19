@@ -1,0 +1,9 @@
+{
+  "name": "agd-kestel-lise-komisyonu",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AGD Kestel Lise Komisyonu Android wrapper",
+  "scripts": {
+    "android:sync": "npx cap sync android"
+  }
+}
