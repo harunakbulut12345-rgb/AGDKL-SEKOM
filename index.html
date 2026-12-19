@@ -642,7 +642,7 @@ async function editMeetingAuthorizedSection(meeting,meta){
  const {error}=await db.from("meetings").update({wishes:writeMeetingMeta(meta)}).eq("id",meeting.id);if(error){alert("Bölüm kaydedilemedi: "+error.message);return;}await loadMeetings();
 }
 
-async function deleteMeeting(meeting){if(!(isPresident()||isSecretary()||(normalizedRole()===ORGANIZER&&profileIsActive())))return;if(!confirm('"'+(meeting.title||"Toplantı")+'" toplantısını kalıcı olarak silmek istiyor musunuz?'))return;const {error}=await db.from("meetings").delete().eq("id",meeting.id);if(error){alert("Toplantı silinemedi: "+error.message);return;}await loadMeetings();}
+async function deleteMeeting(meeting){if(!(isPresident()||isSecretary()||(normalizedRole()===ORGANIZER&&profileIsActive())))return;const {data:linkedDecisions,error:decisionLookupError}=await db.from("decisions").select("id").eq("meeting_id",meeting.id);if(decisionLookupError){alert("Toplantıya bağlı kararlar kontrol edilemedi: "+decisionLookupError.message);return;}const decisionCount=(linkedDecisions||[]).length;const warning=decisionCount?" Bu toplantıya bağlı "+decisionCount+" karar kaydı da silinecek.":"";if(!confirm('"'"'"'+(meeting.title||"Toplantı")+'"'"'" toplantısını kalıcı olarak silmek istiyor musunuz?"+warning))return;const {error}=await db.from("meetings").delete().eq("id",meeting.id);if(error){alert("Toplantı silinemedi: "+error.message);return;}await loadMeetings();}
 function moneyTR(n){return (Number(n)||0).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2})+" TL";}
 function parseMoney(v){return Math.round((Number(v)||0)*100)/100;}
 async function loadFinance(){
