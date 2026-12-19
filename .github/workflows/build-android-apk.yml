@@ -30,6 +30,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Prepare Android assets directory
+        run: mkdir -p android/app/src/main/assets
+
       - name: Sync Android project
         run: npx cap sync android
 
@@ -67,7 +70,7 @@ jobs:
           if build_types < 0 or release < 0:
               raise SystemExit("Could not find release buildType in app/build.gradle")
           release_end = release + len("release {")
-          s = s[:release_end] + "\\n            signingConfig signingConfigs.release" + s[release_end:]
+          s = s[:release_end] + "\n            signingConfig signingConfigs.release" + s[release_end:]
           p.write_text(s)
           PY
 
