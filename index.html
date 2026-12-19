@@ -499,8 +499,8 @@ async function loadMeetings(){
  list.innerHTML="";if(!data?.length){list.innerHTML='<div class="meeting-empty">Henüz kayıtlı toplantı bulunmuyor.</div>';return;}
  data.forEach(m=>{const meta=readMeetingMeta(m.wishes);const card=document.createElement("article");card.className="meeting-record";
  const title=document.createElement("h4");title.textContent=m.title||"Toplantı";const date=document.createElement("p");date.className="meeting-record-date";date.textContent=m.meeting_date?new Date(m.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"Tarih belirtilmedi";card.append(title,date);
- const attendanceText=MEETING_ATTENDANCE_ROLES.map((r,i)=>r+": "+({var:"✅ Var",yok:"❌ Yok",izinli:"▢ İzinli"}[meta.attendance?.[i]||""]||"İşaretlenmedi")).join(" · ");
- const sections=[["YOKLAMA",attendanceText]];
+ const attendanceRows=MEETING_ATTENDANCE_ROLES.map((role,i)=>({role,status:({var:"Var",yok:"Yok",izinli:"İzinli"}[meta.attendance?.[i]||""]||"İşaretlenmedi")}));
+ const sections=[["YOKLAMA",attendanceRows]];
  const savedSections=Array.isArray(meta.sections)&&meta.sections.length?meta.sections:[
   {title:"Geçen haftanın değerlendirilmesi",content:m.previous_week_review},
   {title:"Gelecek haftanın planlanması",content:m.next_week_plan}
@@ -519,8 +519,13 @@ function downloadMeetingPDF(meeting,sections){
  const popup=window.open("","_blank");if(!popup){alert("PDF oluşturmak için açılır pencereye izin verin.");return;}
  const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const date=meeting.meeting_date?new Date(meeting.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"Tarih belirtilmedi";
- const content=sections.map(([label,value])=>'<section><h3>'+esc(label)+'</h3><p>'+esc(value||"—").replace(/\n/g,"<br>")+'</p></section>').join("");
- popup.document.open();popup.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>'+esc(meeting.title||"Toplantı")+'</title><style>@page{size:A4;margin:18mm}body{font-family:Arial,sans-serif;color:#202938;line-height:1.5}h1{font-size:22px;color:#17365f;margin-bottom:5px}.date{color:#687589;font-size:12px;margin-bottom:22px}section{break-inside:avoid;border-bottom:1px solid #e5eaf1;padding:0 0 10px;margin:0 0 12px}h3{font-size:12px;color:#174b88;margin:0 0 5px}p{font-size:11px;white-space:normal;margin:0}</style></head><body><h1>'+esc(meeting.title||"Toplantı")+'</h1><div class="date">Toplantı tarihi: '+esc(date)+'</div>'+content+'<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');popup.document.close();
+ const content=sections.map(([label,value])=>{
+  let body="";
+  if(label==="YOKLAMA"&&Array.isArray(value)){body='<table><thead><tr><th>Birim / Görev</th><th>Durum</th></tr></thead><tbody>'+value.map(row=>'<tr><td>'+esc(row.role)+'</td><td>'+esc(row.status)+'</td></tr>').join("")+'</tbody></table>';}
+  else{body='<p>'+esc(value||"—").replace(/\n/g,"<br>")+'</p>';}
+  return '<section><h3>'+esc(label)+'</h3>'+body+'</section>';
+ }).join("");
+ popup.document.open();popup.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>'+esc(meeting.title||"Toplantı")+'</title><style>@page{size:A4;margin:18mm}body{font-family:Arial,sans-serif;color:#202938;line-height:1.5}h1{font-size:22px;color:#17365f;margin-bottom:5px}.date{color:#687589;font-size:12px;margin-bottom:22px}section{break-inside:avoid;border-bottom:1px solid #e5eaf1;padding:0 0 10px;margin:0 0 12px}h3{font-size:12px;color:#174b88;margin:0 0 8px}p{font-size:11px;white-space:normal;margin:0}table{width:100%;border-collapse:collapse;font-size:11px}th{background:#eaf0f8;text-align:left;color:#17365f}th,td{border:1px solid #cbd5e1;padding:8px}tbody tr:nth-child(even){background:#f7f9fc}</style></head><body><h1>'+esc(meeting.title||"Toplantı")+'</h1><div class="date">Toplantı tarihi: '+esc(date)+'</div>'+content+'<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');popup.document.close();
 }
 async function editMeetingAuthorizedSection(meeting,meta){
  if(!currentUser)return;const reportOnly=isSecretary();if(!reportOnly)return;
@@ -896,6 +901,8 @@ async function init(){try{
 }}
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 init();
+let activityRealtimeRefreshTimer=null;
+db.channel("agd-activity-registration-live").on("postgres_changes",{event:"*",schema:"public",table:"activity_registrations"},()=>{clearTimeout(activityRealtimeRefreshTimer);activityRealtimeRefreshTimer=setTimeout(()=>{__activitiesLoadedAt=0;loadActivities(true);},250);}).subscribe();
 // Ana sayfa istatistik başlıklarını oturum ve ayar yüklemelerinden bağımsız sabit tut.
 enforceHomeStatLabels();
 new MutationObserver(enforceHomeStatLabels).observe(document.getElementById("page-home")||document.body,{subtree:true,childList:true,characterData:true});
