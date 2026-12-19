@@ -577,7 +577,9 @@ async function fetchFinanceSnapshot(){
 }
 function financeSnapshotText(snapshot){
  if(!snapshot)return "Mali birim özeti bulunmuyor.";
- const lines=["Toplam gelir: "+moneyTR(snapshot.income),"Toplam gider: "+moneyTR(snapshot.expense),"Banka: "+moneyTR(snapshot.bank),"Nakit: "+moneyTR(snapshot.cash),"Genel mevcut: "+moneyTR(snapshot.total),"","BİRİKİM HEDEFLERİ"];
+ if(snapshot.error)return "Mali birim verileri alınamadı: "+snapshot.error;
+ const updated=snapshot.captured_at?new Date(snapshot.captured_at).toLocaleString("tr-TR"):"Belirtilmedi";
+ const lines=["Son güncelleme: "+updated,"","Toplam gelir: "+moneyTR(snapshot.income),"Toplam gider: "+moneyTR(snapshot.expense),"Banka: "+moneyTR(snapshot.bank),"Nakit: "+moneyTR(snapshot.cash),"Genel mevcut: "+moneyTR(snapshot.total),"","BİRİKİM HEDEFLERİ"];
  if(snapshot.goals?.length)snapshot.goals.forEach(g=>lines.push((g.title||"Hedef")+": "+moneyTR(g.contributed)+" / "+moneyTR(g.target_amount)+" (Kalan: "+moneyTR(g.remaining)+", "+Number(g.percent||0).toFixed(1)+"%)"));
  else lines.push("Henüz birikim hedefi yok.");
  lines.push("","SON MALİ KAYITLAR");
