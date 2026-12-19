@@ -555,12 +555,14 @@ async function loadDecisionOptions(){
  if(!unitResult.error){
   meetingDecisionUnits=unitResult.data||[];populateUnitSelect(meetingDecisionUnits);
   document.querySelectorAll(".meeting-decision-unit").forEach(sel=>{const old=sel.value;sel.innerHTML='<option value="">Birim seçiniz</option>';meetingDecisionUnits.forEach(u=>{const o=document.createElement("option");o.value=u.id;o.textContent=u.name;sel.appendChild(o);});if(old)sel.value=old;});
+  if((isPresident()||isSecretary())&&!document.querySelector(".meeting-decision-row"))createMeetingDecisionRow();
  }
  const meetingSelect=$("decisionMeeting");
  if(meetingSelect&&!meetingResult.error){const old=meetingSelect.value;meetingSelect.innerHTML='<option value="">Toplantı seçiniz</option>';(meetingResult.data||[]).forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.title||"Toplantı")+(m.meeting_date?" · "+new Date(m.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"");meetingSelect.appendChild(o);});if(old)meetingSelect.value=old;}
 }
 async function loadMeetings(){
  await loadDecisionOptions();
+ applyMeetingRolePermissions();
  const list=$("meetingList");if(!list)return;list.textContent="Toplantılar yükleniyor...";
  const {data,error}=await db.from("meetings").select("id,meeting_date,title,previous_week_review,next_week_plan,wishes,created_by").order("meeting_date",{ascending:false});
  if(error){list.innerHTML='<div class="meeting-empty">Toplantılar yüklenemedi: '+escapeHTML(error.message)+'</div>';return;}
