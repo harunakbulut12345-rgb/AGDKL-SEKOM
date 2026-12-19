@@ -921,7 +921,7 @@ async function loadDecisions(){
  }
 }
 function renderDecisionEditor(card,decision){
- if(!(isPresident()||isSecretary())){alert("Bu işlem için yetkiniz bulunmuyor.");return;}
+ if(!canManageDecisions()){alert("Bu işlem için yetkiniz bulunmuyor.");return;}
  card.querySelector(".decision-editor")?.remove();
  const form=document.createElement("form");form.className="decision-editor";form.style.cssText="margin-top:14px;padding:14px;border:1px solid var(--border,#dbe2ea);border-radius:12px";
  const unitOptions=Array.from($("decisionUnit").options).filter(o=>o.value).map(o=>`<option value="${escapeHTML(o.value)}" ${o.value===decision.unit_id?"selected":""}>${escapeHTML(o.textContent)}</option>`).join("");
@@ -930,7 +930,7 @@ function renderDecisionEditor(card,decision){
  form.innerHTML=`<label>Karar başlığı</label><input name="title" required maxlength="250" value="${escapeHTML(decision.title||"")}"><label>Gerekçe / Açıklama</label><textarea name="rationale">${escapeHTML(decision.rationale||"")}</textarea><label>Toplantı</label><select name="meeting_id">${meetingOptions}</select><label>İlgili birim</label><select name="unit_id" required><option value="">Birim seçiniz</option>${unitOptions}</select><label>Sorumlu üye</label><select name="assignee_id"><option value="">Sorumlu seçiniz (isteğe bağlı)</option>${personOptions}</select><label>Son tarih</label><input name="due_date" type="date" value="${escapeHTML(decision.due_date||"")}"><div class="actions" style="margin-top:12px"><button class="btn btn-success" type="submit">Değişiklikleri Kaydet</button><button class="btn btn-light" type="button" data-cancel-edit>Vazgeç</button></div><p class="decision-edit-message" role="status"></p>`;
  form.querySelector("[data-cancel-edit]").addEventListener("click",()=>form.remove());
  form.addEventListener("submit",async e=>{
-  e.preventDefault();if(!(isPresident()||isSecretary())){alert("Bu işlem için yetkiniz bulunmuyor.");return;}
+  e.preventDefault();if(!canManageDecisions()){alert("Bu işlem için yetkiniz bulunmuyor.");return;}
   const fd=new FormData(form);const payload={title:String(fd.get("title")||"").trim(),rationale:String(fd.get("rationale")||"").trim(),meeting_id:fd.get("meeting_id")||null,unit_id:fd.get("unit_id")||null,assignee_id:fd.get("assignee_id")||null,due_date:fd.get("due_date")||null};
   if(!payload.title||!payload.unit_id){form.querySelector(".decision-edit-message").textContent="Karar başlığı ve ilgili birim zorunludur.";return;}
   const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Kaydediliyor...";
@@ -941,7 +941,7 @@ function renderDecisionEditor(card,decision){
  card.appendChild(form);
 }
 async function deleteDecision(id,title){
- if(!(isPresident()||isSecretary())){alert("Karar silme yetkisi yalnızca Komisyon Başkanı ve Sekreterya'dadır.");return;}
+ if(!canManageDecisions()){alert("Karar silme yetkiniz bulunmuyor.");return;}
  if(!confirm('"'+(title||"Bu karar")+'" kararını kalıcı olarak silmek istediğinize emin misiniz?'))return;
  const {error}=await db.from("decisions").delete().eq("id",id);
  if(error){alert("Karar silinemedi: "+error.message);return;}
@@ -966,7 +966,7 @@ async function createMeeting(e){
  $("meetingForm").reset();resetMeetingSections();renderMeetingAttendance();resetMeetingDecisionRows();applyMeetingRolePermissions();
  showMessage("meetingMessage",decisionError?"Toplantı kaydedildi ancak kararlar aktarılamadı: "+decisionError.message:(meetingDecisions.length?"Toplantı ve "+meetingDecisions.length+" karar başarıyla kaydedildi. Kararlar bölümüne aktarıldı.":"Toplantı başarıyla kaydedildi."),decisionError?"error":"success");await loadMeetings();
 }
-async function createDecision(e){e.preventDefault();if(!(isSecretary()||isPresident())){showMessage("decisionMessage","Kararları yalnızca Sekreterya ve Komisyon Başkanı ekleyebilir.","error");return;}const unitId=$("decisionUnit").value;if(!unitId){showMessage("decisionMessage","Karar için birim seçimi zorunludur.","error");return;}const payload={meeting_id:$("decisionMeeting").value||null,title:$("decisionTitle").value.trim(),rationale:$("decisionRationale").value.trim(),unit_id:unitId,assignee_id:$("decisionAssignee").value||null,due_date:$("decisionDueDate").value||null,status:"baskan_onayi_bekliyor",created_by:currentUser.id};const {error}=await db.from("decisions").insert(payload);if(error){showMessage("decisionMessage","Karar kaydedilemedi: "+error.message,"error");return;}showMessage("decisionMessage","Karar başarıyla kaydedildi.","success");$("decisionForm").reset();await loadDecisions();}
+async function createDecision(e){e.preventDefault();if(!canManageDecisions()){showMessage("decisionMessage","Karar ekleme yetkiniz bulunmuyor.","error");return;}const unitId=$("decisionUnit").value;if(!unitId){showMessage("decisionMessage","Karar için birim seçimi zorunludur.","error");return;}const payload={meeting_id:$("decisionMeeting").value||null,title:$("decisionTitle").value.trim(),rationale:$("decisionRationale").value.trim(),unit_id:unitId,assignee_id:$("decisionAssignee").value||null,due_date:$("decisionDueDate").value||null,status:"baskan_onayi_bekliyor",created_by:currentUser.id};const {error}=await db.from("decisions").insert(payload);if(error){showMessage("decisionMessage","Karar kaydedilemedi: "+error.message,"error");return;}showMessage("decisionMessage","Karar başarıyla kaydedildi.","success");$("decisionForm").reset();await loadDecisions();}
 async function createTask(e){e.preventDefault();if(!canAssign()){showMessage("taskCreateMessage","Bu işlem için yetkiniz bulunmuyor.","error");return;}const assigneeId=$("taskAssignee").value;const person=taskProfilesCache.find(p=>p.id===assigneeId);if(!person){showMessage("taskCreateMessage","Lütfen görev verilecek üyeyi seçin.","error");return;}const payload={title:$("taskTitle").value.trim(),description:$("taskDescription").value.trim(),assignee_id:assigneeId,unit_id:person.unit_id,due_date:$("taskDueDate").value||null};const {error}=await db.from("tasks").insert(payload);if(error){showMessage("taskCreateMessage","Görev kaydedilemedi: "+error.message,"error");return;}showMessage("taskCreateMessage","Görev başarıyla oluşturuldu.","success");$("taskCreateForm").reset();await loadTasks();}
 async function createActivity(e){
  e.preventDefault();if(!canManage()){showMessage("activityCreateMessage","Faaliyet oluşturma yetkisi yalnızca aktif Komisyon Başkanı ve Teşkilat Başkanındadır.","error");return;}
