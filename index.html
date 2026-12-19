@@ -595,7 +595,8 @@ async function loadMeetings(){
  await loadDecisionOptions();
  applyMeetingRolePermissions();
  const list=$("meetingList");if(!list)return;list.textContent="Toplantılar yükleniyor...";
- let latestFinance=null,financeError=null;try{latestFinance=await fetchFinanceSnapshot();}catch(e){financeError=e.message;}renderMeetingFinanceSnapshot(latestFinance,financeError?"Mali birim verileri yüklenemedi: "+financeError:null);\n const {data,error}=await db.from("meetings").select("id,meeting_date,title,previous_week_review,next_week_plan,wishes,created_by").order("meeting_date",{ascending:false});
+ let latestFinance=null,financeError=null;try{latestFinance=await fetchFinanceSnapshot();}catch(e){financeError=e.message;}renderMeetingFinanceSnapshot(latestFinance,financeError?"Mali birim verileri yüklenemedi: "+financeError:null);
+ const {data,error}=await db.from("meetings").select("id,meeting_date,title,previous_week_review,next_week_plan,wishes,created_by").order("meeting_date",{ascending:false});
  if(error){list.innerHTML='<div class="meeting-empty">Toplantılar yüklenemedi: '+escapeHTML(error.message)+'</div>';return;}
  list.innerHTML="";if(!data?.length){list.innerHTML='<div class="meeting-empty">Henüz kayıtlı toplantı bulunmuyor.</div>';return;}
  for(const m of data){const meta=readMeetingMeta(m.wishes);const card=document.createElement("article");card.className="meeting-record";
@@ -607,7 +608,8 @@ async function loadMeetings(){
   {title:"Gelecek haftanın planlanması",content:m.next_week_plan}
  ].filter(x=>x.content);
  savedSections.forEach((section,i)=>sections.push([(i+1)+". "+(section.title||"BÖLÜM"),section.content||""]));
- const meetingFinance=meta.finance&&meta.finance.captured_at?meta.finance:latestFinance;\n sections.push(["MALİ BİRİM",financeSnapshotText(meetingFinance)]);
+ const meetingFinance=meta.finance&&meta.finance.captured_at?meta.finance:latestFinance;
+ sections.push(["MALİ BİRİM",financeSnapshotText(meetingFinance)]);
  sections.push(["KAPANIŞ",meta.wishes||""]);
  const {data:linkedDecisions}=await db.from("decisions").select("decision_no,title,unit:units(name)").eq("meeting_id",m.id).order("decision_no");
  if(linkedDecisions?.length){const decisionText=linkedDecisions.map(d=>(d.decision_no||"")+" · "+(d.title||"Karar")+" (Birim: "+(d.unit?.name||"Belirtilmedi")+")").join("\n");sections.push(["KARARLAR",decisionText]);}
