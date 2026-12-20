@@ -741,9 +741,9 @@ function saveOrganizerToContacts(person){
  const fullName=String(person?.full_name||"").trim();
  const phone=String(person?.phone||"").trim();
  if(!fullName||!phone){alert("Bu teşkilatçının rehbere kaydedilebilmesi için ad soyad ve telefon numarası bulunmalıdır.");return;}
- const intentUrl="intent://contacts/people/#Intent;scheme=content;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name="+encodeURIComponent(fullName)+";S.phone="+encodeURIComponent(phone)+";end";
+ const intentUrl="intent://com.android.contacts/contacts/#Intent;scheme=content;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name="+encodeURIComponent(fullName)+";S.phone="+encodeURIComponent(phone)+";end";
  if(/Android/i.test(navigator.userAgent)){
-  window.location.href=intentUrl;
+  const link=document.createElement("a");link.href=intentUrl;link.style.display="none";document.body.appendChild(link);link.click();link.remove();
   return;
  }
  const escapeVCard=value=>String(value).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
