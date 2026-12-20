@@ -747,7 +747,7 @@ function saveOrganizerToContacts(person){
   return;
  }
  const escapeVCard=value=>String(value).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
- const vcard="BEGIN:VCARD\\r\\nVERSION:3.0\\r\\nFN:"+escapeVCard(fullName)+"\\r\\nTEL;TYPE=CELL:"+escapeVCard(phone)+"\\r\\nEND:VCARD\\r\\n";
+ const vcard="BEGIN:VCARD\r\nVERSION:3.0\r\nFN:"+escapeVCard(fullName)+"\r\nTEL;TYPE=CELL:"+escapeVCard(phone)+"\r\nEND:VCARD\r\n";
  const blob=new Blob([vcard],{type:"text/vcard;charset=utf-8"});
  const url=URL.createObjectURL(blob);
  const link=document.createElement("a");link.href=url;link.download=fullName.replace(/[^a-z0-9ğüşöçıİĞÜŞÖÇ -]/gi,"").trim().replace(/\\s+/g,"_")+".vcf";
