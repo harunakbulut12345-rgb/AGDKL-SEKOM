@@ -30,6 +30,66 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Add native contact save bridge
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          main_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(main_files) != 1:
+              raise SystemExit(f"Expected one MainActivity.java, found {len(main_files)}")
+          main = main_files[0]
+          source = main.read_text()
+          match = re.search(r'^package\\s+([\\w.]+);', source, re.M)
+          if not match:
+              raise SystemExit("Could not determine Android package")
+          package = match.group(1)
+          plugin = """package %s;
+
+          import android.content.Intent;
+          import android.provider.ContactsContract;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "ContactIntent")
+          public class ContactIntentPlugin extends Plugin {
+              @PluginMethod
+              public void createContact(PluginCall call) {
+                  String name = call.getString("name");
+                  String phone = call.getString("phone");
+                  if (name == null || name.trim().isEmpty() || phone == null || phone.trim().isEmpty()) {
+                      call.reject("Ad soyad ve telefon numarası gerekli.");
+                      return;
+                  }
+                  Intent intent = new Intent(Intent.ACTION_INSERT);
+                  intent.setType(ContactsContract.Contacts.CONTENT_TYPE);
+                  intent.putExtra(ContactsContract.Intents.Insert.NAME, name);
+                  intent.putExtra(ContactsContract.Intents.Insert.PHONE, phone);
+                  try {
+                      getActivity().startActivity(intent);
+                      call.resolve();
+                  } catch (Exception error) {
+                      call.reject("Rehber açılamadı.", error);
+                  }
+              }
+          }
+          """ % package
+          (main.parent / "ContactIntentPlugin.java").write_text(plugin)
+          if "ContactIntentPlugin.class" not in source:
+              source = source.replace(
+                  "public class MainActivity extends BridgeActivity {",
+                  "public class MainActivity extends BridgeActivity {\\n"
+                  "    @Override\\n"
+                  "    public void onCreate(android.os.Bundle savedInstanceState) {\\n"
+                  "        registerPlugin(ContactIntentPlugin.class);\\n"
+                  "        super.onCreate(savedInstanceState);\\n"
+                  "    }"
+              )
+              main.write_text(source)
+          PY
+
       - name: Prepare Android assets directory
         run: mkdir -p android/app/src/main/assets
 
