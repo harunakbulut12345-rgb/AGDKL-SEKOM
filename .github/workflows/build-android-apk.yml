@@ -44,7 +44,7 @@ jobs:
 
           main = main_files[0]
           source = main.read_text()
-          match = re.search(r'^package\\s+([\\w.]+);', source, re.M)
+          match = re.search(r'^package\s+([\w.]+);', source, re.M)
           if not match:
               raise SystemExit("Android paket adı bulunamadı")
           package = match.group(1)
