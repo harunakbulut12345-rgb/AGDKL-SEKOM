@@ -78,15 +78,17 @@ jobs:
           """ % package
           (main.parent / "ContactIntentPlugin.java").write_text(plugin)
           if "ContactIntentPlugin.class" not in source:
-              source = source.replace(
-                  "public class MainActivity extends BridgeActivity {\n"
-                  "public class MainActivity extends BridgeActivity {\n"
-                  "    @Override\n"
-                  "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
-                  "        registerPlugin(ContactIntentPlugin.class);\n"
-                  "        super.onCreate(savedInstanceState);\n"
-                  "    }"
-              )
+              needle = "public class MainActivity extends BridgeActivity {"
+              if needle not in source:
+                  raise SystemExit("Could not find MainActivity class declaration")
+              registration = """
+                  @Override
+                  public void onCreate(android.os.Bundle savedInstanceState) {
+                      registerPlugin(ContactIntentPlugin.class);
+                      super.onCreate(savedInstanceState);
+                  }
+              """
+              source = source.replace(needle, needle + registration, 1)
               main.write_text(source)
           PY
 
