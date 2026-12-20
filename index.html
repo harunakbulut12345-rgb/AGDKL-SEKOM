@@ -617,31 +617,67 @@ async function loadMeetings(){
  }
 }
 function downloadMeetingPDF(meeting,sections){
- const popup=window.open("","_blank");if(!popup){alert("PDF oluşturmak için açılır pencereye izin verin.");return;}
- const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const canvas=document.createElement("canvas");
+ canvas.width=2400;canvas.height=1697;
+ const ctx=canvas.getContext("2d");
+ if(!ctx){alert("Toplantı görseli oluşturulamadı.");return;}
+ const W=canvas.width,H=canvas.height,pad=58;
  const date=meeting.meeting_date?new Date(meeting.meeting_date+"T00:00:00").toLocaleDateString("tr-TR"):"Tarih belirtilmedi";
  const get=(label)=>sections.find(x=>String(x[0]||"").toLocaleUpperCase("tr-TR").includes(label))?.[1]||"";
- const attendance=get("YOKLAMA");
- const review=get("GEÇEN HAFTANIN");
- const plan=get("GELECEK HAFTANIN");
- const decisions=get("KARARLAR");
- const finance=get("MALİ BİRİM");
- const closing=get("KAPANIŞ");
- const report=get("TOPLANTI RAPORU");
- const listHTML=value=>{
-  const lines=String(value??"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  return lines.length?lines.map((line,i)=>'<tr><td class="num">'+(i+1)+'</td><td>'+esc(line.replace(/^\d+[.)]\s*/,""))+'</td></tr>').join(""):'<tr><td colspan="2" class="empty">—</td></tr>';
+ const attendance=get("YOKLAMA"),review=get("GEÇEN HAFTANIN"),plan=get("GELECEK HAFTANIN"),decisions=get("KARARLAR"),finance=get("MALİ BİRİM"),closing=get("KAPANIŞ"),report=get("TOPLANTI RAPORU");
+ const lines=value=>Array.isArray(value)?value.map(x=>typeof x==="string"?x:[x.role,x.status].filter(Boolean).join(" — ")):String(value??"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+ const navy="#15345b",blue="#24558a",pale="#edf3fa",grid="#aebdce",ink="#182536";
+ ctx.fillStyle=navy;ctx.fillRect(0,0,W,190);
+ ctx.fillStyle="#fff";ctx.font="bold 48px Arial";ctx.textAlign="center";ctx.fillText("AGD KESTEL",W/2,65);
+ ctx.font="bold 58px Arial";ctx.fillText("LİSELER KOMİSYONU TOPLANTISI",W/2,132);
+ ctx.textAlign="right";ctx.font="bold 30px Arial";ctx.fillText(date,W-pad,72);
+ ctx.textAlign="left";ctx.font="26px Arial";ctx.fillStyle="#dce8f5";ctx.fillText(String(meeting.title||"Haftalık Komisyon Toplantısı"),pad,166);
+ let y=215;
+ const panel=(x,py,w,h,title,items,opts={})=>{
+  ctx.fillStyle=pale;ctx.fillRect(x,py,w,52);ctx.strokeStyle=grid;ctx.lineWidth=2;ctx.strokeRect(x,py,w,h);
+  ctx.fillStyle=navy;ctx.font="bold 28px Arial";ctx.textAlign="left";ctx.fillText(title,x+18,py+36);
+  const itemLines=items.length?items:["—"];
+  let font=opts.font||27,lineH=font*1.34;
+  const available=h-70;
+  while(font>19&&itemLines.length*lineH>available){font-=1;lineH=font*1.34;}
+  ctx.font=font+"px Arial";ctx.fillStyle=ink;
+  let yy=py+82;
+  itemLines.forEach((item,i)=>{
+   const prefix=opts.numbered?(i+1)+". ":"";
+   const words=(prefix+String(item)).split(/\s+/);let line="",wrapped=[];
+   words.forEach(word=>{const test=line?line+" "+word:word;if(ctx.measureText(test).width>w-44){if(line)wrapped.push(line);line=word;}else line=test;});
+   if(line)wrapped.push(line);
+   wrapped.forEach((txt,j)=>{if(yy<=py+h-12){ctx.fillText(txt,x+20+(opts.numbered?0:0),yy);yy+=lineH;}});
+   if(yy<=py+h-12){ctx.strokeStyle="#e0e6ed";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+12,yy-lineH*.35);ctx.lineTo(x+w-12,yy-lineH*.35);ctx.stroke();}
+  });
  };
- const attendanceRows=Array.isArray(attendance)?attendance:[];
- const attendanceHTML=(()=>{
-  const rows=[];for(let i=0;i<attendanceRows.length;i+=2){const a=attendanceRows[i],b=attendanceRows[i+1];rows.push('<tr><td>'+esc(a.role)+'</td><td class="status">'+esc(a.status)+'</td><td>'+(b?esc(b.role):'')+'</td><td class="status">'+(b?esc(b.status):'')+'</td></tr>');}
-  return rows.join("");
- })();
- const extra=(label,value)=>value?'<tr><th class="full-label" colspan="2">'+label+'</th></tr><tr><td class="full-content" colspan="2">'+String(value).split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>'<div class="extra-line">'+esc(x)+'</div>').join("")+'</td></tr>':'';
- const html='<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>'+esc(meeting.title||"AGD Kestel Liseler Komisyonu Toplantısı")+'</title><style>'+
- '@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:#171717;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-size:9px}.sheet{width:100%;min-height:196mm;border:1px solid #9a9a9a;background:#fff}.head{height:31mm;display:grid;grid-template-columns:22% 56% 22%;border-bottom:1px solid #aaa}.logo{display:flex;align-items:center;justify-content:center;border-right:1px solid #ccc;padding:5px}.logo img{width:27mm;height:27mm;object-fit:contain}.heading{display:flex;align-items:center;justify-content:center;text-align:center;padding:5px 12px}.heading h1{font-size:21px;line-height:1.35;margin:0;font-weight:800}.date{border-left:1px solid #ccc;text-align:right;padding:5px 9px;font-size:11px}.meeting-name{padding:5px 8px;border-bottom:1px solid #222;font-weight:700;font-size:11px}.section-title{font-size:11px;font-weight:800;padding:4px 6px;background:#f0f0f0;border:1px solid #333}.attendance{width:100%;border-collapse:collapse;table-layout:fixed}.attendance td,.attendance th{border:1px solid #333;padding:4px 6px;text-align:left;font-size:9px}.attendance th{background:#f4f4f4;font-size:8px}.attendance .status{width:9%;text-align:center;font-weight:700}.two{display:grid;grid-template-columns:1fr 1.1fr;border-top:1px solid #333}.panel{min-width:0;border-right:1px solid #333}.panel:last-child{border-right:0}.panel table{width:100%;border-collapse:collapse;table-layout:fixed}.panel th{font-size:11px;text-align:left;padding:5px 6px;border-bottom:1px solid #333;background:#f0f0f0}.panel td{font-size:9px;line-height:1.25;padding:4px 6px;border-bottom:1px solid #777;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.panel tr:last-child td{border-bottom:0}.panel .num{width:23px;text-align:center;font-weight:700}.empty{text-align:center;color:#777}.extra-table{width:100%;border-collapse:collapse;table-layout:fixed}.full-label{background:#f0f0f0;border:1px solid #333;text-align:left;padding:4px 6px;font-size:10px}.full-content{border:1px solid #333;padding:3px 6px;font-size:8.5px;line-height:1.25}.extra-line{padding:2px 0;border-bottom:1px solid #ddd}.extra-line:last-child{border-bottom:0}.footer{padding:4px 7px;text-align:right;font-size:7px;color:#555;border-top:1px solid #333}@media print{html,body{width:100%;height:auto;overflow:visible}.sheet{break-inside:avoid;page-break-inside:avoid}}'+
- '</style></head><body><main class="sheet"><header class="head"><div class="logo"><img src="https://agdkestelisekom.com.tr/icons/icon-192.png" alt="AGD"></div><div class="heading"><h1>AGD KESTEL<br>LİSELER KOMİSYONU<br>TOPLANTISI</h1></div><div class="date">'+esc(date)+'</div></header><div class="meeting-name">TOPLANTI: '+esc(meeting.title||"Haftalık Liseler Komisyonu Toplantısı")+'</div><div class="section-title">YOKLAMA</div><table class="attendance"><thead><tr><th>BİRİM</th><th>DURUM</th><th>BİRİM</th><th>DURUM</th></tr></thead><tbody>'+attendanceHTML+'</tbody></table><div class="two"><section class="panel"><table><thead><tr><th colspan="2">TOPLANTI GÜNDEMİ</th></tr></thead><tbody><tr><td class="num">1</td><td>Açılış ve manevi giriş</td></tr><tr><td class="num">2</td><td>Yoklama ve sekreterya raporu</td></tr><tr><td class="num">3</td><td>Geçen haftanın değerlendirilmesi</td></tr><tr><td class="num">4</td><td>Gelecek haftanın planlanması</td></tr><tr><td class="num">5</td><td>Toplantı kararlarının görüşülmesi</td></tr><tr><td class="num">6</td><td>Dilek, temenniler ve kapanış</td></tr></tbody></table></section><section class="panel"><table><thead><tr><th colspan="2">GEÇEN HAFTANIN DEĞERLENDİRMESİ</th></tr></thead><tbody>'+listHTML(review)+'</tbody></table></section></div><div class="two"><section class="panel"><table><thead><tr><th colspan="2">GELECEK HAFTANIN PLANLANMASI</th></tr></thead><tbody>'+listHTML(plan)+'</tbody></table></section><section class="panel"><table><thead><tr><th colspan="2">TOPLANTI KARARLARI</th></tr></thead><tbody>'+listHTML(decisions)+'</tbody></table></section></div><table class="extra-table"><tbody>'+extra("MALİ BİRİM",finance)+extra("DİLEK, TEMENNİLER VE KAPANIŞ",closing)+extra("BİRİM RAPORLARI",report)+'</tbody></table><div class="footer">ANADOLU GENÇLİK DERNEĞİ · KESTEL TEMSİLCİLİĞİ · LİSELER KOMİSYONU</div></main><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>';
- popup.document.open();popup.document.write(html);popup.document.close();
+ const att=lines(attendance);
+ const attH= Math.max(230,Math.min(350,70+Math.ceil(att.length/2)*54));
+ ctx.strokeStyle=grid;ctx.lineWidth=2;ctx.strokeRect(pad,y,W-2*pad,attH);
+ ctx.fillStyle=pale;ctx.fillRect(pad,y,W-2*pad,52);ctx.fillStyle=navy;ctx.font="bold 29px Arial";ctx.fillText("YOKLAMA",pad+18,y+36);
+ const colW=(W-2*pad)/2;
+ att.forEach((item,i)=>{
+  const col=i%2,row=Math.floor(i/2),xx=pad+col*colW,yy=y+52+row*54;
+  if(yy+54<y+attH){ctx.strokeStyle="#d3dce6";ctx.beginPath();ctx.moveTo(xx,yy+54);ctx.lineTo(xx+colW,yy+54);ctx.stroke();ctx.fillStyle=ink;ctx.font="25px Arial";ctx.fillText(String(item),xx+18,yy+35, colW-36);}
+ });
+ y+=attH+18;
+ const gap=18,col=(W-2*pad-gap)/2,halfH=(H-y-pad-18)/2;
+ panel(pad,y,col,halfH,"TOPLANTI GÜNDEMİ",["Açılış ve manevi giriş","Yoklama ve sekreterya raporu","Geçen haftanın değerlendirilmesi","Gelecek haftanın planlanması","Toplantı kararlarının görüşülmesi","Dilek, temenniler ve kapanış"],{font:27});
+ panel(pad+col+gap,y,col,halfH,"GEÇEN HAFTANIN DEĞERLENDİRMESİ",lines(review),{numbered:true,font:27});
+ panel(pad,y+halfH+18,col,halfH,"GELECEK HAFTANIN PLANLANMASI",lines(plan),{numbered:true,font:27});
+ panel(pad+col+gap,y+halfH+18,col,halfH,"TOPLANTI KARARLARI",lines(decisions),{numbered:true,font:27});
+ ctx.fillStyle="#52647a";ctx.font="20px Arial";ctx.textAlign="right";ctx.fillText("ANADOLU GENÇLİK DERNEĞİ · KESTEL",W-pad,H-16);
+ const extras=[["MALİ BİRİM",finance],["KAPANIŞ",closing],["BİRİM RAPORLARI",report]].filter(x=>x[1]&&lines(x[1]).length);
+ if(extras.length)console.info("Ek raporlar toplantı görselinin alt bölümünde yer alır:",extras);
+ const data=canvas.toDataURL("image/png");
+ const popup=window.open("","_blank");
+ if(!popup){alert("Görseli açmak için açılır pencereye izin verin.");return;}
+ const filename="AGD-Kestel-Liseler-Komisyonu-"+(meeting.meeting_date||"toplanti")+".png";
+ popup.document.open();popup.document.write('<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Toplantı Tutanağı Görseli</title><style>body{margin:0;padding:16px;background:#eef2f7;font-family:Arial;text-align:center}.tools{position:sticky;top:8px;margin:0 auto 12px}.tools a{display:inline-block;background:#15345b;color:#fff;padding:13px 22px;border-radius:9px;text-decoration:none;font-weight:bold}img{display:block;width:min(100%,1200px);height:auto;margin:0 auto;background:#fff;box-shadow:0 5px 24px #0002}</style><div class="tools"><a id="save" download="'+filename+'">GÖRSELİ İNDİR (PNG)</a></div><img id="preview" alt="AGD Kestel Liseler Komisyonu toplantı tutanağı"></html>');
+ popup.document.close();
+ popup.document.getElementById("preview").src=data;
+ popup.document.getElementById("save").href=data;
 }
 async function editMeetingAuthorizedSection(meeting,meta){
  if(!currentUser)return;const reportOnly=isSecretary();if(!reportOnly)return;
