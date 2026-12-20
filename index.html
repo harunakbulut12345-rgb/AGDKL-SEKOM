@@ -737,20 +737,21 @@ async function loadMembershipRequests(){
   actions.append(approve,reject);item.append(h,p,a,actions);panel.appendChild(item);
  });
 }
-function saveOrganizerToContacts(person){
+async function saveOrganizerToContacts(person){
  const fullName=String(person?.full_name||"").trim();
  const phone=String(person?.phone||"").trim();
  if(!fullName||!phone){alert("Bu teşkilatçının rehbere kaydedilebilmesi için ad soyad ve telefon numarası bulunmalıdır.");return;}
- const intentUrl="intent://com.android.contacts/contacts/#Intent;scheme=content;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name="+encodeURIComponent(fullName)+";S.phone="+encodeURIComponent(phone)+";end";
- if(/Android/i.test(navigator.userAgent)){
-  const link=document.createElement("a");link.href=intentUrl;link.style.display="none";document.body.appendChild(link);link.click();link.remove();
+ const nativeContacts=window.Capacitor?.Plugins?.ContactIntent;
+ if(nativeContacts?.createContact){
+  try{await nativeContacts.createContact({name:fullName,phone});}
+  catch(error){alert("Rehber açılamadı: "+(error?.message||"Bilinmeyen hata"));}
   return;
  }
- const escapeVCard=value=>String(value).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
- const vcard="BEGIN:VCARD\r\nVERSION:3.0\r\nFN:"+escapeVCard(fullName)+"\r\nTEL;TYPE=CELL:"+escapeVCard(phone)+"\r\nEND:VCARD\r\n";
+ const escapeVCard=value=>String(value).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\\r?\\n/g,"\\n");
+ const vcard="BEGIN:VCARD\\r\\nVERSION:3.0\\r\\nFN:"+escapeVCard(fullName)+"\\r\\nTEL;TYPE=CELL:"+escapeVCard(phone)+"\\r\\nEND:VCARD\\r\\n";
  const blob=new Blob([vcard],{type:"text/vcard;charset=utf-8"});
  const url=URL.createObjectURL(blob);
- const link=document.createElement("a");link.href=url;link.download=fullName.replace(/[^a-z0-9ğüşöçıİĞÜŞÖÇ -]/gi,"").trim().replace(/\s+/g,"_")+".vcf";
+ const link=document.createElement("a");link.href=url;link.download=fullName.replace(/[^a-z0-9ğüşöçıİĞÜŞÖÇ -]/gi,"").trim().replace(/\\s+/g,"_")+".vcf";
  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 async function loadOrganizers(){
