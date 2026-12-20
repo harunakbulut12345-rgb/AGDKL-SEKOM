@@ -737,6 +737,22 @@ async function loadMembershipRequests(){
   actions.append(approve,reject);item.append(h,p,a,actions);panel.appendChild(item);
  });
 }
+function saveOrganizerToContacts(person){
+ const fullName=String(person?.full_name||"").trim();
+ const phone=String(person?.phone||"").trim();
+ if(!fullName||!phone){alert("Bu teşkilatçının rehbere kaydedilebilmesi için ad soyad ve telefon numarası bulunmalıdır.");return;}
+ const intentUrl="intent://contacts/people/#Intent;scheme=content;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name="+encodeURIComponent(fullName)+";S.phone="+encodeURIComponent(phone)+";end";
+ if(/Android/i.test(navigator.userAgent)){
+  window.location.href=intentUrl;
+  return;
+ }
+ const escapeVCard=value=>String(value).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+ const vcard="BEGIN:VCARD\\r\\nVERSION:3.0\\r\\nFN:"+escapeVCard(fullName)+"\\r\\nTEL;TYPE=CELL:"+escapeVCard(phone)+"\\r\\nEND:VCARD\\r\\n";
+ const blob=new Blob([vcard],{type:"text/vcard;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");link.href=url;link.download=fullName.replace(/[^a-z0-9ğüşöçıİĞÜŞÖÇ -]/gi,"").trim().replace(/\\s+/g,"_")+".vcf";
+ document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
 async function loadOrganizers(){
  const list=$("organizerList");if(!list)return;list.textContent="Teşkilatçılar yükleniyor...";
  const {data,error}=await db.from("organizers").select("id,full_name,phone,school,duty,created_at").order("created_at",{ascending:true});
@@ -750,6 +766,11 @@ async function loadOrganizers(){
   const school=document.createElement("p");school.textContent="Okul: "+(person.school||"Belirtilmemiş");
   const duty=document.createElement("p");duty.textContent="Görev: "+(person.duty||"Belirtilmemiş");
   item.append(name,phone,school,duty);
+  const saveContact=document.createElement("button");saveContact.type="button";saveContact.className="btn btn-light";saveContact.textContent="♧ Rehbere Kaydet";
+  saveContact.disabled=!String(person.phone||"").trim();
+  if(saveContact.disabled)saveContact.title="Telefon numarası kayıtlı değil";
+  saveContact.addEventListener("click",()=>saveOrganizerToContacts(person));
+  item.appendChild(saveContact);
   if(isPresident()){
    const actions=document.createElement("div");actions.className="actions";
    const edit=document.createElement("button");edit.type="button";edit.className="btn btn-light";edit.textContent="Düzenle";
