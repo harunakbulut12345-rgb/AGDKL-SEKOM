@@ -40,7 +40,7 @@ jobs:
               raise SystemExit(f"Expected one MainActivity.java, found {len(main_files)}")
           main = main_files[0]
           source = main.read_text()
-          match = re.search(r'^package\\s+([\\w.]+);', source, re.M)
+          match = re.search(r'^package\s+([\w.]+);', source, re.M)
           if not match:
               raise SystemExit("Could not determine Android package")
           package = match.group(1)
@@ -79,12 +79,12 @@ jobs:
           (main.parent / "ContactIntentPlugin.java").write_text(plugin)
           if "ContactIntentPlugin.class" not in source:
               source = source.replace(
-                  "public class MainActivity extends BridgeActivity {",
-                  "public class MainActivity extends BridgeActivity {\\n"
-                  "    @Override\\n"
-                  "    public void onCreate(android.os.Bundle savedInstanceState) {\\n"
-                  "        registerPlugin(ContactIntentPlugin.class);\\n"
-                  "        super.onCreate(savedInstanceState);\\n"
+                  "public class MainActivity extends BridgeActivity {\n"
+                  "public class MainActivity extends BridgeActivity {\n"
+                  "    @Override\n"
+                  "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
+                  "        registerPlugin(ContactIntentPlugin.class);\n"
+                  "        super.onCreate(savedInstanceState);\n"
                   "    }"
               )
               main.write_text(source)
