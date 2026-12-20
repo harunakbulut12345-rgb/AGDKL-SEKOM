@@ -1,49 +1,54 @@
-name: Build AGD Kestel Android APK
+name: AGD Kestel Android APK Oluşturma
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Depoyu kontrol et
+        uses: actions/checkout@v5
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Node.js kurulumu
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - name: Java kurulumu
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install Capacitor
+      - name: Capacitor paketlerini kur
         run: npm install @capacitor/core@^7 @capacitor/android@^7 @capacitor/cli@^7
 
-      - name: Generate Android project
+      - name: Android projesini oluştur
         run: npx cap add android
 
-      - name: Add native contact save bridge
+      - name: Rehbere kaydetme Android köprüsünü ekle
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
+
           main_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
           if len(main_files) != 1:
-              raise SystemExit(f"Expected one MainActivity.java, found {len(main_files)}")
+              raise SystemExit(f"MainActivity.java sayısı beklenenden farklı: {len(main_files)}")
+
           main = main_files[0]
           source = main.read_text()
-          match = re.search(r'^package\s+([\w.]+);', source, re.M)
+          match = re.search(r'^package\\s+([\\w.]+);', source, re.M)
           if not match:
-              raise SystemExit("Could not determine Android package")
+              raise SystemExit("Android paket adı bulunamadı")
           package = match.group(1)
+
           plugin = """package %s;
 
           import android.content.Intent;
@@ -76,89 +81,40 @@ jobs:
               }
           }
           """ % package
+
           (main.parent / "ContactIntentPlugin.java").write_text(plugin)
+
           if "ContactIntentPlugin.class" not in source:
               needle = "public class MainActivity extends BridgeActivity {"
               if needle not in source:
-                  raise SystemExit("Could not find MainActivity class declaration")
+                  raise SystemExit("MainActivity sınıfı bulunamadı")
               registration = """
-                  @Override
-                  public void onCreate(android.os.Bundle savedInstanceState) {
-                      registerPlugin(ContactIntentPlugin.class);
-                      super.onCreate(savedInstanceState);
-                  }
-              """
+              @Override
+              public void onCreate(android.os.Bundle savedInstanceState) {
+                  registerPlugin(ContactIntentPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          """
               source = source.replace(needle, needle + registration, 1)
               main.write_text(source)
           PY
 
-      - name: Prepare Android assets directory
-        run: mkdir -p android/app/src/main/assets
+      - name: Android varlık klasörlerini hazırla
+        run: mkdir -p www android/app/src/main/assets
 
-      - name: Sync Android project
+      - name: Android projesini senkronize et
         run: npx cap sync android
 
-      - name: Prepare release signing
+      - name: APK oluştur
         working-directory: android
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          test -n "$RELEASE_KEYSTORE_BASE64" || (echo "Missing RELEASE_KEYSTORE_BASE64 secret" && exit 1)
-          test -n "$RELEASE_KEYSTORE_PASSWORD" || (echo "Missing RELEASE_KEYSTORE_PASSWORD secret" && exit 1)
-          test -n "$RELEASE_KEY_ALIAS" || (echo "Missing RELEASE_KEY_ALIAS secret" && exit 1)
-          test -n "$RELEASE_KEY_PASSWORD" || (echo "Missing RELEASE_KEY_PASSWORD secret" && exit 1)
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/build.gradle")
-          s = p.read_text()
-          signing = """
-              signingConfigs {
-                  release {
-                      storeFile file("release-key.jks")
-                      storePassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("RELEASE_KEY_ALIAS")
-                      keyPassword System.getenv("RELEASE_KEY_PASSWORD")
-                  }
-              }
-          """
-          if "signingConfigs {" not in s:
-              s = s.replace("android {", "android {\n" + signing, 1)
-          build_types = s.find("buildTypes {")
-          release = s.find("release {", build_types)
-          if build_types < 0 or release < 0:
-              raise SystemExit("Could not find release buildType in app/build.gradle")
-          release_end = release + len("release {")
-          s = s[:release_end] + "\n            signingConfig signingConfigs.release" + s[release_end:]
-          p.write_text(s)
-          PY
+        run: ./gradlew assembleDebug
 
-      - name: Build signed release APK
-        working-directory: android
-        env:
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+      - name: APK dosyasını adlandır
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AGDKESTELISEKOM.apk
 
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk AGDKESTELISEKOM.apk
-
-      - name: Upload APK artifact
+      - name: APK dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: AGDKESTELISEKOM-RELEASE-APK
+          name: AGDKESTELISEKOM-APK
           path: AGDKESTELISEKOM.apk
           retention-days: 14
-
-      - name: Publish direct APK download
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release create v1.0.0 --title "AGD Kestel Android Uygulaması" --notes "AGD Kestel Lise Komisyonu Android APK sürümü."
-          fi
-          gh release upload v1.0.0 AGDKESTELISEKOM.apk --clobber
